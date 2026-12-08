@@ -12,4 +12,4 @@ export const firebaseConfig = {
   appId: ""
 };
 
-export const ENGINEER_EMAIL = "";
+export const ENGINEER_EMAIL = "sigmasur7@gmail.com";

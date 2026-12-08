@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
-    function isEng() { return signed() && request.auth.token.email == 'ENGINEER_EMAIL'; }
+    function isEng() { return signed() && request.auth.token.email == 'sigmasur7@gmail.com'; }
     function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function isFore() { return signed() && exists(userDoc()) && get(userDoc()).data.role == 'fore'; }
     function member() { return isEng() || isFore(); }

@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android.yml', 'icons/**']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Create Capacitor project
+        run: |
+          mkdir apk && cd apk
+          mkdir www
+          cat > www/index.html <<'HTML'
+          <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EMPEROR</title></head>
+          <body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;background:#F5F3FA;color:#1E1730;text-align:center;padding:24px">
+          <h1 style="color:#3B2667;letter-spacing:4px">EMPEROR</h1><p>ماكو إنترنت. أول مرة يحتاج التطبيق إنترنت حتى يتحمّل.</p></body></html>
+          HTML
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.emperorhills.emperor",
+            "appName": "EMPEROR",
+            "webDir": "www",
+            "server": { "url": "https://sigmasur7-sudo.github.io/emperor/", "cleartext": false },
+            "android": { "backgroundColor": "#3B2667" }
+          }
+          JSON
+          npm init -y > /dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+          npx cap sync android
+
+      - name: Icon, name and camera permission
+        run: |
+          cd apk/android/app/src/main
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            for f in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              cp "$GITHUB_WORKSPACE/icons/icon-512.png" "res/mipmap-$d/$f.png"
+            done
+          done
+          rm -rf res/mipmap-anydpi-v26
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />#' AndroidManifest.xml
+          grep -n "permission" AndroidManifest.xml
+
+      - name: Build APK
+        run: |
+          cd apk/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/EMPEROR.apk"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: EMPEROR للأندرويد (نسخة ${{ github.run_number }})
+          body: |
+            حمّل ملف EMPEROR.apk ونصّبه على الموبايل.
+            التطبيق يتحدث وحده من الإنترنت، فما تحتاج تنزّل نسخة جديدة بعد كل تعديل.
+          files: EMPEROR.apk
+          make_latest: true

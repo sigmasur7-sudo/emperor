@@ -4,12 +4,12 @@
 //    ولازم يكون نفس الإيميل المكتوب بملف firestore.rules
 
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCWO_I-7fUpypKWahxWwbTfZGlvMPbgHUY",
+  authDomain: "emperor-72de6.firebaseapp.com",
+  projectId: "emperor-72de6",
+  storageBucket: "emperor-72de6.firebasestorage.app",
+  messagingSenderId: "271870279904",
+  appId: "1:271870279904:web:2e6186807e53e03fb55085"
 };
 
 export const ENGINEER_EMAIL = "sigmasur7@gmail.com";

@@ -1,0 +1,62 @@
+// طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, addDoc, getDoc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { firebaseConfig, ENGINEER_EMAIL } from './config.js';
+
+export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAIL);
+let app, auth, db;
+if (configured) {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  try {
+    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (e) {
+    db = initializeFirestore(app, {});
+  }
+}
+
+export const engEmail = String(ENGINEER_EMAIL || '').trim().toLowerCase();
+export const isEngEmail = (email) => !!email && String(email).trim().toLowerCase() === engEmail;
+
+export function watchAuth(cb) { return onAuthStateChanged(auth, cb); }
+export const login = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
+export const register = async (name, email, pw) => {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  await setDoc(doc(db, 'users', cred.user.uid), { id: cred.user.uid, name: name.trim(), email: email.trim().toLowerCase(), role: 'pending', at: Date.now() });
+  return cred;
+};
+export const logout = () => signOut(auth);
+export const resetPw = (email) => sendPasswordResetEmail(auth, email.trim());
+
+export async function ensureProfile(user) {
+  const ref = doc(db, 'users', user.uid);
+  const s = await getDoc(ref).catch(() => null);
+  if (s && s.exists()) return s.data();
+  const p = { id: user.uid, name: (user.email || '').split('@')[0], email: (user.email || '').toLowerCase(), role: 'pending', at: Date.now() };
+  try { await setDoc(ref, p); } catch (e) { /* ممكن ما في إنترنت */ }
+  return p;
+}
+export function watchProfile(uid, cb) { return onSnapshot(doc(db, 'users', uid), (s) => cb(s.exists() ? s.data() : null), () => cb(null)); }
+
+function toMap(snap) { const o = {}; snap.forEach((d) => { o[d.id] = d.data(); }); return o; }
+export function watchCol(name, cb, err, filter) {
+  const ref = filter ? query(collection(db, name), where(filter[0], filter[1], filter[2])) : collection(db, name);
+  return onSnapshot(ref, { includeMetadataChanges: true }, (snap) => cb(toMap(snap), snap.metadata.fromCache), err);
+}
+
+export const setApt = (id, data) => setDoc(doc(db, 'apts', id), data);
+export const setSnag = (id, data) => setDoc(doc(db, 'snags', id), data);
+export const addSub = (id, data) => setDoc(doc(db, 'subs', id), data);
+export const reviewSub = (id, rv) => updateDoc(doc(db, 'subs', id), { rv });
+export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
+
+// الصور تنحفظ مضغوطة داخل Firestore (ما تحتاج خطة Blaze)
+export async function addPhoto(dataUrl, uid) {
+  const r = await addDoc(collection(db, 'photos'), { data: dataUrl, by: uid, at: Date.now() });
+  return r.id;
+}
+export async function getPhoto(id) {
+  const s = await getDoc(doc(db, 'photos', id));
+  return s.exists() ? s.data().data : null;
+}

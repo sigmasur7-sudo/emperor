@@ -1,0 +1,34 @@
+rules_version = '2';
+// قواعد الحماية: غيّر ENGINEER_EMAIL لإيميل المهندس (بأحرف صغيرة) قبل النشر
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function isEng() { return signed() && request.auth.token.email == 'ENGINEER_EMAIL'; }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function isFore() { return signed() && exists(userDoc()) && get(userDoc()).data.role == 'fore'; }
+    function member() { return isEng() || isFore(); }
+
+    // الحسابات: كل شخص يسوي حسابه بحالة "بانتظار"، والمهندس بس يفعّل أو يوقف
+    match /users/{uid} {
+      allow read: if isEng() || (signed() && request.auth.uid == uid);
+      allow create: if signed() && request.auth.uid == uid && request.resource.data.role == 'pending';
+      allow update, delete: if isEng();
+    }
+    // حالة الشقق والملاحظات: المهندس بس يكتب
+    match /apts/{id}  { allow read: if member(); allow write: if isEng(); }
+    match /snags/{id} { allow read: if member(); allow write: if isEng(); }
+    // إرسالات الفورمن: يسوي جديد بس، وما يكدر يعدّل أو يحذف بعد الإرسال
+    match /subs/{id} {
+      allow read: if isEng() || (isFore() && resource.data.by == request.auth.uid);
+      allow create: if isFore() && request.resource.data.by == request.auth.uid && !('rv' in request.resource.data);
+      allow update, delete: if isEng();
+    }
+    // الصور (مضغوطة، أقل من 1 ميغا)
+    match /photos/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.by == request.auth.uid
+                    && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow update, delete: if isEng();
+    }
+  }
+}

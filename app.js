@@ -165,7 +165,7 @@ function vApt() {
   const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
   return header({ title: `الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`,
     extra: `<div class="prog"><div class="row" style="justify-content:space-between"><span class="mute">بنود الفحص</span><b>${inf.done} / ${TOTAL} · ملاحظات مفتوحة ${Math.max(inf.open, inf.failN)}</b></div><div class="bar"><i style="width:${inf.done / TOTAL * 100}%;background:var(--acc)"></i></div></div>` }) +
-  `<div class="wrap" style="padding-bottom:${ro ? 16 : 150}px">${staleNote()}${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}${secs}</div>
+  `<div class="wrap" style="padding-bottom:${ro ? 16 : 250}px">${staleNote()}${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}${secs}</div>
   ${ro ? '' : `<div class="foot"><div class="row">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div><span class="mute" style="text-align:center;font-size:11px">${inf.approved ? 'الشقة مكتملة الاستلام' : can ? 'كل البنود مطابقة، تكدر تعتمد بعد التوقيع' : 'الاعتماد يتفعّل بعد فحص كل البنود وإغلاق الملاحظات'}</span></div>`}`;
 }
 

@@ -443,3 +443,23 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .secdots .dots{display:flex;gap:5px;align-items:center}
 .secdots .dots i{width:6px;height:6px;border-radius:50%;background:#D8D2E8;display:block}
 .secdots .dots i.on{width:8px;height:8px;background:var(--acc)}
+
+/* طي البنود + رأس قسم ثابت أثناء التمرير */
+#app{overflow-x:clip}
+.sec-stick{position:sticky;top:0;z-index:25;background:linear-gradient(165deg,#24164A 0%,#4B2F93 55%,#8E6FD6 100%);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 22px) 16px 14px;border-radius:0 0 24px 24px;box-shadow:0 8px 18px rgba(36,22,74,.22);display:flex;flex-direction:column;gap:12px}
+.sec-top{display:flex;align-items:center;gap:10px}
+.sec-top .bhead-ico{width:40px;height:40px;border-radius:13px}
+.sec-top .bhead-back{width:36px;height:36px;border-radius:12px;transform:none}
+.sec-top .bhead-txt h1{font-size:19px;line-height:1.3}
+.sec-top .bhead-txt span{font-size:12px;opacity:.9}
+.sec-pg{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
+.sec-pg .bar{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.25);overflow:hidden}
+.sec-pg .bar i{display:block;height:100%;border-radius:8px;background:#fff}
+.sec-cnt,.sec-pct{direction:ltr}
+.sec-pct{min-width:44px;text-align:left}
+.sec-wrap{padding-top:14px}
+.ic-txt[data-a]{cursor:pointer}
+.ic-sum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#FBF9FE;border:1px solid var(--line);border-radius:14px;padding:9px 10px;cursor:pointer;text-align:right}
+.ic-sum .ic-more{margin-inline-start:auto;font-size:12px;color:var(--acc);font-weight:700}
+.ic-fold{justify-content:flex-end}
+.ic-fold .ic-more{margin-inline-start:0}

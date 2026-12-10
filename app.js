@@ -300,6 +300,7 @@ function vApt() {
 }
 function vSec() {
   const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;
+  const ex = S.v.ex || {};
   const sn = snagsOf(id).filter(s => s.status !== 'closed');
   const dn = sec.items.filter(x => inf.res[x.id]).length, pct = Math.round(dn / sec.items.length * 100);
   const [b, f] = String(id).split('-');
@@ -308,18 +309,24 @@ function vSec() {
   const dots = SECS.map((_, k) => `<i class="${k === si ? 'on' : ''}"></i>`).join('');
   const rows = sec.items.map((x, k) => {
     const v = inf.res[x.id], its = sn.filter(s => s.it === x.id);
+    const hasN = its.length > 0, folded = hasN && ex[id + '|' + x.id] !== true;
+    const anyOpen = its.some(s => s.status === 'open');
+    const cnt = its.length === 1 ? '1 ملاحظة' : `${its.length} ملاحظات`;
+    const tog = hasN ? ` data-a="ctog" data-it="${x.id}"` : '';
+    const notes = its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('');
     return `<div class="ic${v === 'ok' ? ' is-ok' : v === 'fail' ? ' is-fail' : ''}">
-      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>
+      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"${tog}><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>
         <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
-      ${its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('')}
-      <div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">إضافة ملاحظة${ic.list}</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">إضافة صورة${ic.cam}</button></div>
+      ${folded ? `<div class="ic-sum" data-a="ctog" data-it="${x.id}"><span class="chip c-wn">${cnt}</span><span class="chip ${anyOpen ? 'c-wn' : 'c-p'}">${anyOpen ? 'بانتظار الإصلاح' : 'تنتظر فحصك'}</span><span class="ic-more">عرض التفاصيل ‹</span></div>` : notes}
+      ${hasN && !folded ? `<div class="ic-sum ic-fold" data-a="ctog" data-it="${x.id}"><span class="ic-more">طيّ البطاقة ›</span></div>` : ''}
+      ${folded ? '' : `<div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">إضافة ملاحظة${ic.list}</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">إضافة صورة${ic.cam}</button></div>`}
     </div>`;
   }).join('');
-  return `<div class="bhead sec-head"><div class="bhead-row"><span class="bhead-ico">${secIco(si, 22)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button></div></div>
-  <div class="bwrap sec-wrap">${staleNote()}
-    <div class="secprog"><div class="secprog-n"><b>${dn} / ${sec.items.length}</b><span>بند مفحوص</span></div><span class="bar"><i style="width:${pct}%;background:var(--acc)"></i></span><b class="secprog-p">${pct}%</b></div>
-    ${rows}
-  </div>
+  return `<div class="sec-stick">
+      <div class="sec-top"><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div></div>
+      <div class="sec-pg"><span class="bar"><i style="width:${pct}%"></i></span><b class="sec-cnt">${dn} / ${sec.items.length}</b><b class="sec-pct">${pct}%</b></div>
+    </div>
+  <div class="sec-wrap">${staleNote()}${rows}</div>
   <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
@@ -572,6 +579,7 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
+  ctog: d => { const k = S.v.apt + '|' + d.it; S.v.ex = S.v.ex || {}; S.v.ex[k] = S.v.ex[k] !== true; go('sec', true); },
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   sec: d => { S.v.sec = +d.si; go('sec'); },
   secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec'); },
@@ -583,7 +591,7 @@ const A = {
       if (target) { const cur = S.snags[target.id]; if (cur) saveSnag({ ...cur, photos: [...(cur.photos || []), ...photos] }); }
       else {
         const sid = safeId(id + '_' + it + '_' + now());
-        S.v.open = -1; S.v.ni = null; S._keep = true;
+        S.v.open = -1; S.v.ni = null; S._keep = true; (S.v.ex = S.v.ex || {})[id + '|' + it] = false;
         saveSnag({ id: sid, apt: id, it, text: 'صورة مرفقة بالبند', photos, status: 'open', at: now(), src: 'eng', by: S.uid, pri: false, due: null, remind: null });
         saveApt(id, c => setRes(c, it, 'fail'));
       }
@@ -611,7 +619,7 @@ const A = {
     const id = S.v.apt;
     noteSheet('تسجيل ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, false, (text, photos, x) => {
       const sid = safeId(id + '_' + d.it + '_' + now());
-      S.v.open = -1; S.v.ni = null; S._keep = true;
+      S.v.open = -1; S.v.ni = null; S._keep = true; (S.v.ex = S.v.ex || {})[id + '|' + d.it] = false;
       saveSnag({ id: sid, apt: id, it: d.it, text, photos, status: 'open', at: now(), src: 'eng', by: S.uid, pri: !!x.pri, due: x.due || null, remind: x.remind || null });
       S._keep = true;
       saveApt(id, c => setRes(c, d.it, 'fail'));

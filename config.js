@@ -12,4 +12,4 @@ export const firebaseConfig = {
   appId: "1:271870279904:web:2e6186807e53e03fb55085"
 };
 
-export const ENGINEER_EMAILS = ["sigmasur7@gmail.com"];
+export const ENGINEER_EMAILS = ["sigmasur7@gmail.com", "wissamabdnwry@gmail.com"];

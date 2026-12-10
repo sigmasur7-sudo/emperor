@@ -48,7 +48,8 @@ const ic = {
   list: sv(22, '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
   lock: sv(12, '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   menu: sv(20, '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>'),
-  bell: sv(20, '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')
+  bell: sv(20, '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+  flag: sv(20, '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>')
 };
 const S = { role: null, uid: null, email: '', me: null, apts: {}, snags: {}, subs: {}, users: {}, photos: {}, stale: false, unsubs: [],
   v: { n: 'home', b: 'C4', apt: null, open: 0, filter: 'all', st: 'open', sb: 'all', rt: 'new' }, draft: {}, sheet: null, busy: false, authMode: 'login' };
@@ -125,7 +126,7 @@ function prioList(sn, max = 99) {
     const tone = late ? 'late' : soon ? 'soon' : 'ok';
     const label = late ? 'متأخرة' : soon ? 'قريبة الاستحقاق' : 'مجدولة';
     const [b, f, a] = String(s.apt).split('-');
-    return `<button class="pc ${tone}" data-a="pview" data-id="${esc(s.id)}">
+    return `<button class="pc ${tone}" data-a="pdet" data-id="${esc(s.id)}">
       <span class="pc-row1"><span class="pc-ico">${I.wrench}</span><span class="pc-title">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span class="pc-badge ${tone}">${late ? I.alert : ''}${label}</span></span>
       <span class="pc-chips"><span class="pc-chip">${I.bld}${esc(b)}</span><span class="pc-chip">${I.floor}F${esc(f)}</span><span class="pc-chip">${I.door}Apt. ${esc(a)}</span></span>
       <span class="pc-foot"><span class="pc-dt">${I.cal}${esc(fDate(s.due || 0))}</span><span class="pc-sep"></span><span class="pc-dt${late ? ' late' : ''}">${I.clock}${esc(fTime(s.due || 0))}</span></span>
@@ -180,7 +181,7 @@ function vHome() {
     + (nn ? `<button class="note c-wn dash-alert" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'لوحة متابعة المشروع',
-    right: `<button class="ib" data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="المساعدة">${ic.menu}</button>` }) +
+    right: `<button class="ib" data-a="go" data-n="prio" data-tip="ملاحظات الأولوية" aria-label="ملاحظات الأولوية">${prioN ? `<span class="badge">${prioN}</span>` : ''}${ic.flag}</button><button class="ib" data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="المساعدة">${ic.menu}</button>` }) +
   `<div class="wrap dash">${staleNote()}${alerts}
   <section class="hero2">${art}
     <div class="hero2-txt">
@@ -195,8 +196,6 @@ function vHome() {
     <div class="tile s-snag"><span class="tic">${I.wrench}</span><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
     <div class="tile s-pend"><span class="tic">${I.search}</span><b>${t.pend}</b><span>بانتظار الفحص</span></div>
   </div>
-  <div class="h2 sm"><button class="lnk pill" data-a="go" data-n="snags">عرض الكل${prioN ? ' (' + prioN + ')' : ''}</button><h2>ملاحظات الأولوية</h2></div>
-  <div class="card dash-card">${prioList(sn, 1)}</div>
   <div class="cols">
     <div class="col-n">
       <div class="h2 sm"><h2>الملاحظات</h2></div>
@@ -465,6 +464,26 @@ function vSec() {
   <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
+function vPrio() {
+  const sn = Object.values(S.snags).filter(s => IT[s.it] && s.pri && s.status !== 'closed');
+  return header({ title: 'ملاحظات الأولوية', sub: `${sn.length} مفتوحة · C2 · C4 · C6`, back: 'home' }) + `<div class="wrap">${prioList(sn)}</div>`;
+}
+function vPdet() {
+  const s = S.snags[S.v.pd];
+  if (!s) return header({ title: 'ملاحظة الأولوية', back: 'prio' }) + '<div class="wrap"><div class="empty">الملاحظة ما عادت موجودة</div></div>';
+  const late = !!s.due && s.due < now();
+  const st = s.status === 'closed' ? 'مغلقة' : s.status === 'fixed' ? 'تنتظر فحصك' : 'بانتظار الإصلاح';
+  const id = esc(s.id);
+  const acts = S.role !== 'eng' ? '' : s.status === 'open'
+    ? `<button class="btn pri grow" data-a="sfix" data-id="${id}">تم الإصلاح</button>`
+    : s.status === 'fixed'
+      ? `<button class="btn pri grow" data-a="sclose" data-id="${id}">مطابق · إغلاق الملاحظة</button><button class="btn" data-a="sopen" data-id="${id}">إعادة فتح</button>`
+      : `<button class="btn" data-a="sopen" data-id="${id}">إعادة فتح</button>`;
+  return header({ title: esc(IT[s.it] ? IT[s.it].ar : 'ملاحظة'), sub: esc(lbl(s.apt)) + ' · ' + esc(apLbl(s.apt)), back: 'prio' })
+    + `<div class="wrap"><div class="card col" style="gap:10px"><span class="chip ${late ? 'c-bad' : 'c-wn'}" style="align-self:flex-start">${late ? 'متأخرة' : 'أولوية'} · ${st}</span><span>${esc(s.text)}</span>${thumbs(s.photos)}`
+    + `<span class="mute">مسجلها: ${esc(nameOf(s.by))} · ${fDT(s.at)}</span><span class="mute">الموعد النهائي: ${s.due ? fDT(s.due) : '—'}</span>${s.remind ? `<span class="mute">التذكير: ${fDT(s.remind)}</span>` : ''}${s.closedAt ? `<span class="mute">أُغلقت: ${fDT(s.closedAt)}</span>` : ''}</div>`
+    + (acts ? `<div class="row acts" style="margin-top:12px">${acts}</div>` : '') + '</div>';
+}
 function vSnags() {
   const st = S.v.st, sb = S.v.sb;
   const inB = Object.values(S.snags).filter(s => IT[s.it] && (sb === 'all' || String(s.apt).startsWith(sb + '-'))).sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -575,7 +594,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, prio: vPrio, pdet: vPdet };
   const y = window.scrollY;
   const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
@@ -758,6 +777,7 @@ const A = {
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   sec: d => { S.v.sec = +d.si; go('sec'); },
   secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec', false, true); },
+  pdet: d => { S.v.pd = d.id; go('pdet'); },
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },

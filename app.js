@@ -237,10 +237,9 @@ function vBldg() {
     floors += `<div class="bfl"><div class="bfl-h"><span class="bfl-t">${I.layers}الطابق ${fl}</span><span class="bfl-p"><span class="bfl-bar"><i style="width:${Math.round(dn / AP * 100)}%"></i></span>${dn} / ${AP} مكتملة</span></div><div class="bfl-cells">${cells}</div></div>`;
   }
   const art = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
-  return `<div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div>
-  <div class="bwrap">${staleNote()}
+  return `<div class="bld-stick"><div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div><div class="pills">${pills}</div></div>
+  <div class="bwrap bld-wrap">${staleNote()}
     <div class="bstats">${stats}</div>
-    <div class="pills">${pills}</div>
     <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
     ${floors}
   </div>`;
@@ -451,7 +450,7 @@ function render() {
   const v = S.v.n;
   const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
   const y = window.scrollY;
-  const showNav = ['home', 'fhome', 'blds', 'bldg'].includes(v);
+  const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
   if (S._keep) window.scrollTo(0, y);
   S._keep = false;

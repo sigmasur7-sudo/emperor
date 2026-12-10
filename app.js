@@ -287,7 +287,7 @@ function aptReqs(id) {
   return out;
 }
 function apFoot(id, inf, can, reqs) {
-  if (inf.approved) return `<div class="foot apfoot"><div class="row"><button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn" data-a="pdf">تقرير PDF</button></div><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button></div>`;
+  if (inf.approved) return `<div class="foot apfoot"><div class="row"><button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn" data-a="pdf" data-m="s">تقرير مختصر</button><button class="btn" data-a="pdf" data-m="f">تقرير تفصيلي</button></div><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button></div>`;
   if (can) return `<div class="foot apfoot"><button class="btn pri grow" data-a="approve">اعتماد الاستلام النهائي</button></div>`;
   return `<div class="foot apfoot"><div class="reqs"><b>لا يمكن الاعتماد بعد. المتبقي:</b><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul></div></div>`;
 }
@@ -299,26 +299,40 @@ function lockedFor(a, d) {
   return false;
 }
 const LOCK_ACT = /^(eok|efail|sfix|sopen|sclose)$/;
-function reportHtml(id) {
-  const a = S.apts[id] || {}, inf = aptInfo(id), sn = snagsOf(id).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
-  const [b, f, ap] = String(id).split('-');
-  const ref = a.approvalRef || '—';
-  const mark = v => v === 'ok' ? '✓' : v === 'fail' ? '✗' : '—';
-  const secs = SECS.map(sec => `<tr class="sh"><td colspan="3">${esc(sec.ar)}</td></tr>` + sec.items.map(x => `<tr><td>${mark((inf.res || {})[x.id])}</td><td>${esc(x.ar)}</td><td class="en">${esc(x.en)}</td></tr>`).join('')).join('');
-  const closed = sn.filter(s => s.status === 'closed').length, fixed = sn.filter(s => s.status === 'fixed').length, open = sn.filter(s => s.status === 'open').length;
-  const st = { open: 'بانتظار الإصلاح', fixed: 'بانتظار إغلاق المهندس', closed: 'مغلقة' };
-  const notes = sn.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(IT[s.it] ? IT[s.it].ar : s.it)}</td><td>${esc(s.text)}</td><td>${st[s.status] || ''}</td><td>${fDT(s.at)}</td><td>${s.closedAt ? fDT(s.closedAt) : '—'}</td></tr>`).join('');
-  return `<div class="rp-h"><div><h1>تقرير الاستلام النهائي</h1><span>EMPEROR HILLS</span></div><div class="rp-ref">رقم مرجعي: <span class="en">${esc(ref)}</span></div></div>
-  <table class="rp-t"><tr><th>البناية</th><td>${esc(b)}</td><th>الطابق</th><td>${esc(f)}</td><th>الشقة</th><td>${esc(ap)}</td></tr></table>
-  <h2>نتائج الفحص (${inf.done} / ${TOTAL})</h2>
-  <table class="rp-t"><tbody>${secs}</tbody></table>
-  <h2>الملاحظات: ${sn.length} (مغلقة ${closed} · بانتظار الإغلاق ${fixed} · مفتوحة ${open})</h2>
-  ${sn.length ? `<table class="rp-t"><tr><th>#</th><th>البند</th><th>الوصف</th><th>الحالة</th><th>تاريخ التسجيل</th><th>تاريخ الإغلاق</th></tr>${notes}</table>` : '<p>ما فيه ملاحظات</p>'}
-  <h2>الاعتماد</h2>
-  <table class="rp-t"><tr><th>المهندس</th><td>${esc(a.approvedByName || '')}</td></tr><tr><th>الإيميل</th><td class="en">${esc(a.approvedByEmail || '')}</td></tr><tr><th>تاريخ ووقت الاعتماد</th><td>${a.approvedAt ? fDT(a.approvedAt) : ''}</td></tr><tr><th>الرقم المرجعي</th><td class="en">${esc(ref)}</td></tr></table>
-  <div class="rp-sig">${a.sig ? `<img src="${a.sig}" alt="توقيع المهندس">` : ''}<span>توقيع المهندس</span></div>`;
+function myName() { return (S.me && S.me.name) || ''; }
+function uName(uid) { if (!uid) return '—'; if (uid === S.uid) return myName() || '—'; return (S.users[uid] && S.users[uid].name) || '—'; }
+function buildSnap(id, meta) {
+  const a = S.apts[id] || {}, inf = aptInfo(id), [b, f, ap] = String(id).split('-');
+  const sn = snagsOf(id).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
+  const okN = ITEMS.filter(x => inf.res[x.id] === 'ok').length;
+  const stats = { total: TOTAL, ok: okN, failedBefore: new Set(sn.map(s => s.it)).size, notes: sn.length, closed: sn.filter(s => s.status === 'closed').length, open: sn.filter(s => s.status !== 'closed').length, pct: Math.round(okN / TOTAL * 100) };
+  const sections = SECS.map(sec => ({ ar: sec.ar, en: sec.en || '', items: sec.items.map(x => ({ ar: x.ar, en: x.en, res: inf.res[x.id] || '', notes: sn.filter(s => s.it === x.id).length })) }));
+  const notes = sn.map(s => ({ id: s.id, it: s.it, itAr: IT[s.it] ? IT[s.it].ar : s.it, text: s.text || '', photos: s.photos || [], status: s.status, pri: !!s.pri, at: s.at || 0, byName: uName(s.by), fixedAt: s.fixedAt || 0, fixedByName: s.fixedByName || '', closedAt: s.closedAt || 0, closedByName: s.closedByName || '' }));
+  return JSON.parse(JSON.stringify({ v: 1, project: 'EMPEROR HILLS', id, building: b, floor: f, apt: ap, inspectedAt: a.at || 0, approvedAt: meta ? meta.at : (a.approvedAt || 0), engineer: meta ? meta.by : (a.approvedByName || ''), engineerEmail: meta ? meta.email : (a.approvedByEmail || ''), ref: meta ? meta.ref : (a.approvalRef || ''), sig: meta ? meta.sig : (a.sig || ''), frozen: !!meta, stats, sections, notes }));
 }
-const REPORT_CSS = `.rp-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3B2667;padding-bottom:10px;margin-bottom:12px}h1{font-size:20px;margin:0;color:#3B2667}h2{font-size:14px;color:#3B2667;margin:14px 0 6px}.rp-t{width:100%;border-collapse:collapse;font-size:11px}.rp-t th,.rp-t td{border:1px solid #E3E0EA;padding:5px 6px;text-align:right;vertical-align:top}.rp-t th{background:#F4F1FA}.sh td{background:#EEE8F8;font-weight:700}.en{direction:ltr;text-align:left}.rp-sig{margin-top:16px;text-align:left}.rp-sig img{height:90px;display:block;border:1px solid #E3E0EA;border-radius:8px;margin-bottom:4px}.rp-ref{font-size:12px;font-weight:700}`;
+async function loadPhotoMap(notes) {
+  const map = {}, ids = [...new Set(notes.flatMap(n => n.photos || []))];
+  for (const x of ids) { try { const d = S.photos[x] || await D.getPhoto(x); if (okImg(d)) map[x] = d; } catch (e) {} }
+  return map;
+}
+function reportBlocks(snap, mode, photos) {
+  const full = mode === 'f', st = snap.stats, d = t => (t ? fDT(t) : '—');
+  const imgs = ids => (ids || []).map(x => photos[x] ? `<img src="${photos[x]}" alt="مرفق">` : '<span class="mute">مرفق غير متوفر للعرض</span>').join('');
+  const stLbl = s => s === 'closed' ? 'مغلقة' : s === 'fixed' ? 'تم الإصلاح · بانتظار الإغلاق' : 'بانتظار الإصلاح';
+  const blocks = [];
+  blocks.push(`<div class="rp-top">${logo}<div class="rp-title"><h1>FINAL INSPECTION &amp; HANDOVER REPORT</h1><h2>محضر الاستلام النهائي</h2></div><div class="rp-badge">${full ? 'نسخة تفصيلية' : 'نسخة مختصرة'}</div></div>`);
+  blocks.push(`<div class="rp-sec"><h3>1. بيانات المشروع والشقة</h3><table class="rp-t"><tr><th>المشروع</th><td class="en">${esc(snap.project)}</td><th>البناية</th><td>${esc(snap.building)}</td></tr><tr><th>الطابق</th><td>${esc(snap.floor)}</td><th>الشقة</th><td>${esc(snap.apt)}</td></tr><tr><th>المهندس المسؤول</th><td>${esc(snap.engineer)}</td><th>تاريخ آخر فحص</th><td>${d(snap.inspectedAt)}</td></tr><tr><th>تاريخ الاعتماد النهائي</th><td>${d(snap.approvedAt)}</td><th>الرقم المرجعي</th><td class="en">${esc(snap.ref || '—')}</td></tr></table></div>`);
+  blocks.push(`<div class="rp-sec"><h3>2. الملخص الإحصائي</h3><table class="rp-t"><tr><th>إجمالي بنود الفحص</th><td>${st.total}</td><th>البنود المطابقة</th><td>${st.ok}</td></tr><tr><th>بنود غير مطابقة قبل الإصلاح</th><td>${st.failedBefore}</td><th>إجمالي الملاحظات</th><td>${st.notes}</td></tr><tr><th>الملاحظات المغلقة</th><td>${st.closed}</td><th>الملاحظات المفتوحة</th><td>${st.open}</td></tr><tr><th>نسبة اكتمال الفحص</th><td colspan="3">${st.pct}%</td></tr></table></div>`);
+  blocks.push('<div class="rp-sec"><h3>3. تفاصيل فحص الأقسام</h3></div>');
+  snap.sections.forEach(sec => blocks.push(`<div class="rp-sec"><table class="rp-t"><tr><th colspan="4">${esc(sec.ar)}</th></tr><tr><th style="width:34px">#</th><th>البند</th><th style="width:100px">النتيجة</th><th style="width:70px">ملاحظات</th></tr>${sec.items.map((x, k) => `<tr><td>${k + 1}</td><td>${esc(x.ar)}<br><span class="en">${esc(x.en)}</span></td><td>${x.res === 'ok' ? 'مطابق ✓' : x.res === 'fail' ? 'غير مطابق ✗' : '—'}</td><td>${x.notes}</td></tr>`).join('')}</table></div>`));
+  blocks.push(`<div class="rp-sec"><h3>4. سجل الملاحظات والإصلاحات</h3></div>`);
+  if (!snap.notes.length) blocks.push('<div class="rp-sec"><p>ما فيه ملاحظات مسجلة على هذه الشقة.</p></div>');
+  snap.notes.forEach((n, i) => blocks.push(`<div class="rp-sec rp-note"><table class="rp-t"><tr><th colspan="4">ملاحظة ${i + 1} · ${esc(n.itAr)}${n.pri ? ' · أولوية' : ''} · ${stLbl(n.status)}</th></tr><tr><th>وصف العيب</th><td colspan="3">${esc(n.text)}</td></tr><tr><th>مسجّلها</th><td>${esc(n.byName)}</td><th>تاريخ التسجيل</th><td>${d(n.at)}</td></tr><tr><th>تفاصيل الإصلاح</th><td colspan="3">${n.fixedAt ? 'تم الإصلاح بتاريخ ' + d(n.fixedAt) + ' بواسطة ' + esc(n.fixedByName || '—') : 'بانتظار الإصلاح'}</td></tr><tr><th>أعاد الفحص واعتمد الإغلاق</th><td>${n.closedAt ? esc(n.closedByName || '—') : '—'}</td><th>تاريخ الإغلاق</th><td>${n.closedAt ? d(n.closedAt) : '—'}</td></tr>${full ? `<tr><th>صور العيب</th><td colspan="3"><div class="rp-imgs">${imgs(n.photos) || '—'}</div></td></tr><tr><th>صور بعد الإصلاح</th><td colspan="3">غير مسجلة في التطبيق</td></tr>` : `<tr><th>المرفقات</th><td colspan="3">${n.photos.length} (تظهر في النسخة التفصيلية)</td></tr>`}</table></div>`));
+  blocks.push(`<div class="rp-sec"><h3>5. الاعتماد النهائي</h3><table class="rp-t"><tr><th>المهندس المعتمد</th><td>${esc(snap.engineer)}</td><th>الإيميل</th><td class="en">${esc(snap.engineerEmail)}</td></tr><tr><th>تاريخ ووقت التوقيع</th><td colspan="3">${d(snap.approvedAt)}</td></tr></table>${snap.sig ? `<div class="rp-sigbox"><img class="rp-sig" src="${snap.sig}" alt="توقيع المهندس"><span>التوقيع الإلكتروني للمهندس</span></div>` : ''}<p class="rp-ack">أقرّ أنا المهندس المذكور أعلاه باكتمال فحص الشقة، وإغلاق جميع الملاحظات المسجلة، وأن الشقة مستلمة استلاماً نهائياً.</p></div>`);
+  blocks.push(`<div class="rp-sec"><h3>6. معلومات التقرير</h3><table class="rp-t"><tr><th>الرقم المرجعي</th><td class="en">${esc(snap.ref || '—')}</td><th>تاريخ ووقت الإصدار</th><td>${d(Date.now())}</td></tr><tr><th>مصدر التقرير</th><td colspan="3">تطبيق المهندس — EMPEROR HILLS</td></tr><tr><th>نوع النسخة</th><td colspan="3">${full ? 'تفصيلية مع الصور' : 'مختصرة بدون صور'}${snap.frozen ? ' · نسخة ثابتة من لحظة الاعتماد' : ' · من البيانات الحالية (لا توجد نسخة مجمدة لهذا الاعتماد)'}</td></tr></table></div>`);
+  return blocks;
+}
+const REPORT_CSS = `.blk{margin-bottom:0}.rp-top{display:flex;align-items:center;gap:14px;border-bottom:3px solid #3B2667;padding-bottom:10px;margin-bottom:12px}.rp-top img{width:64px;height:64px;object-fit:contain}.rp-title{flex:1}.rp-title h1{font-size:15px;margin:0;color:#3B2667;direction:ltr;text-align:left}.rp-title h2{font-size:17px;margin:2px 0 0;color:#1E1B26}.rp-badge{font-size:11px;background:#EEE8F8;color:#3B2667;border-radius:999px;padding:4px 10px;font-weight:700}.rp-sec{margin-bottom:10px}.rp-sec h3{font-size:13px;color:#3B2667;margin:10px 0 6px;border-inline-start:4px solid #3B2667;padding-inline-start:8px}.rp-t{width:100%;border-collapse:collapse;font-size:11px}.rp-t th,.rp-t td{border:1px solid #E3E0EA;padding:5px 6px;text-align:right;vertical-align:top;word-break:break-word}.rp-t th{background:#F4F1FA;color:#3B2667}.rp-t tr:first-child th[colspan]{background:#EEE8F8}.en{direction:ltr;text-align:left;display:inline-block}.rp-imgs{display:flex;flex-wrap:wrap;gap:6px}.rp-imgs img{width:180px;max-width:100%;height:auto;border-radius:6px;border:1px solid #E3E0EA}.rp-sigbox{margin-top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.rp-sig{height:90px;border:1px solid #E3E0EA;border-radius:8px;padding:4px;background:#fff}.rp-sigbox span{font-size:10px;color:#7C7689}.rp-ack{font-size:11px;margin:10px 0 0;line-height:1.8;background:#F6F5FA;border-radius:8px;padding:8px 10px}.mute{color:#7C7689}`;
 const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 async function deliverPdf(doc, name) {
   const P = window.Capacitor && window.Capacitor.Plugins;
@@ -330,34 +344,37 @@ async function deliverPdf(doc, name) {
   }
   doc.save(name);
 }
-async function genPdf(id) {
+async function genPdf(id, mode) {
+  const full = mode === 'f';
   let host = null;
   toast('جاري تجهيز التقرير…');
   try {
     if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const snap = (S.apts[id] || {}).reportSnap || buildSnap(id, null);
+    const photos = full ? await loadPhotoMap(snap.notes) : {};
     host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:794px;background:#fff;direction:rtl;padding:28px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:12px';
-    host.innerHTML = `<style>${REPORT_CSS}</style>` + reportHtml(id);
+    host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:794px;background:#fff;direction:rtl;padding:24px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:12px';
+    host.innerHTML = `<style>${REPORT_CSS}</style>` + reportBlocks(snap, mode, photos).map(b => `<div class="blk">${b}</div>`).join('');
     document.body.appendChild(host);
-    const ref = (S.apts[id] || {}).approvalRef || id;
-    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    const canvas = await window.html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 });
-    const m = 10, imgW = 210 - 2 * m, pxPerMm = canvas.width / imgW, sliceH = Math.floor((297 - 2 * m) * pxPerMm);
-    for (let y = 0, first = true; y < canvas.height; y += sliceH, first = false) {
-      const h = Math.min(sliceH, canvas.height - y);
-      const part = document.createElement('canvas'); part.width = canvas.width; part.height = h;
-      part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-      if (!first) doc.addPage();
-      doc.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, imgW, h / pxPerMm);
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const M = 12, W = 210 - 2 * M, PH = 297, FOOT = 14; let y = M;
+    for (const el of host.querySelectorAll('.blk')) {
+      const cv = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 });
+      const h = cv.height / (cv.width / W);
+      if (y + h > PH - FOOT && y > M) { doc.addPage(); y = M; }
+      doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', M, y, W, h);
+      y += h + 4;
     }
-    await deliverPdf(doc, `${ref}.pdf`);
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`${snap.ref || id}  ·  Page ${i} of ${n}`, 105, PH - 6, { align: 'center' }); }
+    await deliverPdf(doc, `${snap.ref || id}-${full ? 'detailed' : 'short'}.pdf`);
   } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
   finally { if (host) host.remove(); }
 }
 function pdfAsk(id) {
   S.pdfId = id;
-  openSheet(`<h3>هل تريد إصدار تقرير PDF؟</h3><span class="mute">تم حفظ الاعتماد والتوقيع. تقدر تطلع التقرير لاحقاً من صفحة الشقة.</span><div class="row acts"><button class="btn pri grow" data-a="pdfyes">نعم</button><button class="btn" data-a="close">لا</button></div>`);
+  openSheet(`<h3>هل تريد إصدار تقرير PDF؟</h3><span class="mute">تم حفظ الاعتماد والتوقيع. النسخة المعتمدة ثابتة ولا تتغير حتى لو تغيّرت البيانات لاحقاً.</span><div class="row acts"><button class="btn pri grow" data-a="pdfs" data-m="s">مختصر</button><button class="btn pri grow" data-a="pdfs" data-m="f">تفصيلي مع الصور</button></div><div class="row acts"><button class="btn" data-a="close">لا</button></div>`);
 }
 function vApt() {
   const id = S.v.apt, inf = aptInfo(id);
@@ -645,12 +662,12 @@ sheet.addEventListener('click', async e => {
   if (a === 'tosig') {
     const id = S.v.apt;
     if (aptReqs(id).length) { toast('تغيّرت حالة الشقة. راجع المتطلبات'); return; }
-    S.sheet = { onSave: sig => { const at = now(), by = (S.me && S.me.name) || '', ref = refOf(id); saveApt(id, c => { c.approved = true; c.approvedAt = at; c.approvedBy = S.uid; c.approvedByName = by; c.approvedByEmail = S.email; c.approvalRef = ref; c.sig = sig; }); pdfAsk(id); } };
+    S.sheet = { onSave: sig => { const at = now(), by = (S.me && S.me.name) || '', ref = refOf(id); saveApt(id, c => { c.approved = true; c.approvedAt = at; c.approvedBy = S.uid; c.approvedByName = by; c.approvedByEmail = S.email; c.approvalRef = ref; c.sig = sig; c.reportSnap = buildSnap(id, { at, by, email: S.email, ref, sig }); }); pdfAsk(id); } };
     openSheet(`<h3>توقيع المهندس</h3><span class="mute lat">${esc(lbl(id))} · ${esc(apLbl(id))}</span><span class="mute">${esc((S.me && S.me.name) || '')} · ${esc(S.email)} · ${fDT(now())}</span><div class="sigbox"><canvas id="sig" width="600" height="240"></canvas></div><div class="row"><button class="lnk" data-a="sigclr">مسح التوقيع</button></div><div class="row"><button class="btn pri grow" id="sigbtn" data-a="sigsave" disabled>اعتماد</button><button class="btn" data-a="close">إلغاء</button></div>`);
     initSig();
     return;
   }
-  if (a === 'pdfyes') { const id = S.pdfId; closeSheet(() => genPdf(id)); return; }
+  if (a === 'pdfs') { const id = S.pdfId, m = t.dataset.m; closeSheet(() => genPdf(id, m)); return; }
   if (a === 'close') return closeSheet();
   if (a === 'logout') { closeSheet(); return D.logout(); }
   if (a === 'ssave') {
@@ -692,7 +709,7 @@ function confirmSheet(title, body, label, fn) {
 function saveApt(id, mut) { const cur = clone(S.apts[id]); cur.res = cur.res || {}; mut(cur); cur.id = id; cur.at = now(); cur.by = S.uid; S.apts = { ...S.apts, [id]: cur }; render(); D.setApt(id, cur).catch(fail); }
 function saveSnag(s) { S.snags = { ...S.snags, [s.id]: s }; render(); D.setSnag(s.id, s).catch(fail); }
 function setRes(cur, it, v) { cur.res = cur.res || {}; if (v) cur.res[it] = v; else delete cur.res[it]; cur.approved = false; }
-function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now() }); }
+function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
 const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|rok|rback|role)$/;
@@ -748,13 +765,13 @@ const A = {
     <span class="mute">المهندس: ${esc((S.me && S.me.name) || '')} · ${esc(S.email)}</span>
     <div class="row acts"><button class="btn pri grow" data-a="tosig">متابعة للتوقيع</button><button class="btn" data-a="close">إلغاء</button></div>`);
   },
-  pdf: () => { genPdf(S.v.apt); },
+  pdf: d => { genPdf(S.v.apt, d.m); },
   unapprove: () => { const id = S.v.apt; confirmSheet('إلغاء الاعتماد', 'الشقة ترجع غير معتمدة. الإلغاء يتسجل في سجل التعديلات باسمك والوقت.', 'إلغاء الاعتماد', () => { const a = S.apts[id] || {}; D.addAudit({ type: 'unapprove', apt: id, ref: a.approvalRef || '', by: S.uid, byName: (S.me && S.me.name) || '', email: S.email, at: now() }).catch(fail); saveApt(id, c => { c.approved = false; c.unapprovedAt = now(); c.unapprovedBy = S.uid; }); }); },
-  sfix: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'fixed', fixedAt: now() }); },
+  sfix: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'fixed', fixedAt: now(), fixedBy: S.uid, fixedByName: myName() }); },
   sopen: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'open' }); },
   sclose: d => {
     const s = S.snags[d.id]; if (!s) return;
-    saveSnag({ ...s, status: 'closed', closedAt: now() });
+    saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() });
     const still = snagsOf(s.apt).some(x => x.id !== s.id && x.it === s.it && x.status !== 'closed');
     if (!still) saveApt(s.apt, c => setRes(c, s.it, 'ok'));
   },

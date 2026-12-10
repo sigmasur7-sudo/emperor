@@ -320,6 +320,16 @@ function reportHtml(id) {
 }
 const REPORT_CSS = `.rp-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3B2667;padding-bottom:10px;margin-bottom:12px}h1{font-size:20px;margin:0;color:#3B2667}h2{font-size:14px;color:#3B2667;margin:14px 0 6px}.rp-t{width:100%;border-collapse:collapse;font-size:11px}.rp-t th,.rp-t td{border:1px solid #E3E0EA;padding:5px 6px;text-align:right;vertical-align:top}.rp-t th{background:#F4F1FA}.sh td{background:#EEE8F8;font-weight:700}.en{direction:ltr;text-align:left}.rp-sig{margin-top:16px;text-align:left}.rp-sig img{height:90px;display:block;border:1px solid #E3E0EA;border-radius:8px;margin-bottom:4px}.rp-ref{font-size:12px;font-weight:700}`;
 const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+async function deliverPdf(doc, name) {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  if (P && P.Filesystem && P.Share) {
+    const b64 = doc.output('datauristring').split('base64,')[1];
+    const r = await P.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE', recursive: true });
+    await P.Share.share({ title: name, files: [r.uri], dialogTitle: 'حفظ التقرير' });
+    return;
+  }
+  doc.save(name);
+}
 async function genPdf(id) {
   let host = null;
   toast('جاري تجهيز التقرير…');
@@ -332,7 +342,7 @@ async function genPdf(id) {
     document.body.appendChild(host);
     const ref = (S.apts[id] || {}).approvalRef || id;
     const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    await new Promise((res, rej) => doc.html(host, { margin: [12, 10, 12, 10], autoPaging: 'text', width: 190, windowWidth: 794, html2canvas: { scale: 1, useCORS: true }, callback: d => { try { d.save(`${ref}.pdf`); res(); } catch (e) { rej(e); } } }));
+    await Promise.race([new Promise((res, rej) => doc.html(host, { margin: [12, 10, 12, 10], autoPaging: 'text', width: 190, windowWidth: 794, html2canvas: { scale: 1, useCORS: true }, callback: d => { deliverPdf(d, `${ref}.pdf`).then(res, rej); } })), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
   } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
   finally { if (host) host.remove(); }
 }

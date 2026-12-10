@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "271870279904",
+    "project_id": "emperor-72de6",
+    "storage_bucket": "emperor-72de6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:271870279904:android:605f903a11431ccfb55085",
+        "android_client_info": {
+          "package_name": "com.emperorhills.emperor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-I-hKDwHHZDVWarBuiXMxxzHXvhbt4Z0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

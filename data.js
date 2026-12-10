@@ -2,7 +2,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, addDoc, getDoc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig, ENGINEER_EMAILS } from './config.js';
+import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
+import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY } from './config.js';
 
 export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAILS.length);
 let app, auth, db;
@@ -49,6 +50,13 @@ export const setApt = (id, data) => setDoc(doc(db, 'apts', id), data);
 export const setSnag = (id, data) => setDoc(doc(db, 'snags', id), data);
 export const addSub = (id, data) => setDoc(doc(db, 'subs', id), data);
 export const reviewSub = (id, rv) => updateDoc(doc(db, 'subs', id), { rv });
+// رموز الأجهزة للإشعارات (المهندس بس)
+export const saveToken = (token, data) => setDoc(doc(db, 'fcmTokens', token), data);
+export async function webPushToken(reg) {
+  if (!(await isSupported())) return null;
+  return getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+}
+export async function onWebPush(cb) { if (await isSupported()) onMessage(getMessaging(app), cb); }
 export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
 
 // الصور تنحفظ مضغوطة داخل Firestore (ما تحتاج خطة Blaze)

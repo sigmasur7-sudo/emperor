@@ -1,5 +1,9 @@
 // يخلي التطبيق ينفتح حتى بدون إنترنت. غيّر الرقم بعد أي تحديث حتى تنزل النسخة الجديدة.
-const CACHE = 'emperor-v49';
+const CACHE = 'emperor-v50';
+// إشعارات الدفع بالخلفية (FCM). إعدادات المشروع نفس config.js
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
+firebase.initializeApp({ apiKey: 'AIzaSyCWO_I-7fUpypKWahxWwbTfZGlvMPbgHUY', authDomain: 'emperor-72de6.firebaseapp.com', projectId: 'emperor-72de6', storageBucket: 'emperor-72de6.firebasestorage.app', messagingSenderId: '271870279904', appId: '1:271870279904:web:2e6186807e53e03fb55085' });
+firebase.messaging();
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/mark.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

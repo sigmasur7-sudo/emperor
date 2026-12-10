@@ -23,6 +23,11 @@ service cloud.firestore {
       allow create: if isFore() && request.resource.data.by == request.auth.uid && !('rv' in request.resource.data);
       allow update, delete: if isEng();
     }
+    // رموز الأجهزة للإشعارات: المهندس يسجل جهازه بس
+    match /fcmTokens/{id} {
+      allow read, delete: if isEng();
+      allow create, update: if isEng() && request.resource.data.uid == request.auth.uid;
+    }
     // سجل التعديلات: المهندس يضيف بس، وما يكدر يعدّل أو يحذف
     match /audit/{id} { allow read, create: if isEng(); allow update, delete: if false; }
     // الصور (مضغوطة، أقل من 1 ميغا)

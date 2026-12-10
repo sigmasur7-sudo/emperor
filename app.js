@@ -939,6 +939,7 @@ else {
       S.role = r === 'eng' ? 'eng' : r === 'fore' ? 'fore' : r === 'blocked' ? 'blocked' : 'pending';
       if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore') { S.v.n = S.role === 'fore' ? 'fhome' : 'home'; startData(); } }
       render();
+      if (S.role === 'eng') setupPush();
     };
     apply(null);
     profUnsub = D.watchProfile(user.uid, apply);
@@ -946,6 +947,34 @@ else {
 }
 setInterval(() => checkReminders(), 60000);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+/* إشعارات المهندس: ويب (FCM) وأندرويد (Capacitor) */
+function setupPush() {
+  if (S.pushOn) return; S.pushOn = true;
+  const native = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+  if (native) return nativePush();
+  if (!('serviceWorker' in navigator) || !('Notification' in window)) return;
+  const go = async () => {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const tok = await D.webPushToken(reg);
+      if (tok) await D.saveToken(tok, { uid: S.uid, email: S.email, platform: 'web', at: now() });
+      D.onWebPush(p => toast((p.notification && p.notification.title) || 'EMPEROR'));
+    } catch (e) { console.error(e); }
+  };
+  if (Notification.permission === 'granted') go();
+  else if (Notification.permission === 'default') document.addEventListener('click', async () => { if (await Notification.requestPermission() === 'granted') go(); }, { once: true });
+}
+async function nativePush() {
+  const P = window.Capacitor.Plugins.PushNotifications; if (!P) return;
+  try {
+    let p = await P.checkPermissions(); if (p.receive === 'prompt') p = await P.requestPermissions();
+    if (p.receive !== 'granted') return;
+    P.addListener('registration', t => D.saveToken(t.value, { uid: S.uid, email: S.email, platform: 'android', at: now() }).catch(fail));
+    P.addListener('registrationError', e => console.error(e));
+    await P.register();
+  } catch (e) { console.error(e); }
+}
 
 /* زر الرجوع في أندرويد: يرجع داخل التطبيق، ويخرج فقط من الصفحة الرئيسية */
 function initNativeBack() {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/android.yml', 'icons/**']
+    paths: ['.github/workflows/android.yml', 'icons/**', 'google-services.json']
 
 permissions:
   contents: write
@@ -43,7 +43,7 @@ jobs:
           }
           JSON
           npm init -y > /dev/null
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/filesystem@6 @capacitor/share@6
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/push-notifications@6
           npx cap add android
           npx cap sync android
 
@@ -58,6 +58,14 @@ jobs:
           rm -rf res/mipmap-anydpi-v26
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />#' AndroidManifest.xml
           grep -n "permission" AndroidManifest.xml
+
+      - name: Firebase config for push notifications
+        run: |
+          cp "$GITHUB_WORKSPACE/google-services.json" apk/android/app/google-services.json
+          cd apk/android
+          sed -i "/classpath 'com.android.tools.build:gradle/a\        classpath 'com.google.gms:google-services:4.4.2'" build.gradle
+          echo "apply plugin: 'com.google.gms.google-services'" >> app/build.gradle
+          grep -q "google-services" build.gradle && grep -q "google-services" app/build.gradle
 
       - name: Build APK
         run: |

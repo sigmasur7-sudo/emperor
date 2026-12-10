@@ -89,7 +89,7 @@ const ring = (p, size, track, color, txt, txtColor) => {
 
 /* ---------- الهيكل والتنقل ---------- */
 function header(o) {
-  return `<div class="hd"><div class="hrow">${o.back ? `<button class="ib" data-a="go" data-n="${o.back}" aria-label="رجوع">${ic.back}</button>` : `<div class="logo">${logo}</div>`}<div class="ttl"><h1>${o.title}</h1>${o.sub ? `<span>${o.sub}</span>` : ''}</div>${o.right || ''}</div>${o.extra || ''}</div>`;
+  return `<div class="hd"><div class="hrow">${o.back ? `<button class="ib" data-a="go" data-back="1" data-n="${o.back}" aria-label="رجوع">${ic.back}</button>` : `<div class="logo">${logo}</div>`}<div class="ttl"><h1>${o.title}</h1>${o.sub ? `<span>${o.sub}</span>` : ''}</div>${o.right || ''}</div>${o.extra || ''}</div>`;
 }
 function nav() {
   const n = S.v.n;
@@ -237,7 +237,7 @@ function vBldg() {
     floors += `<div class="bfl"><div class="bfl-h"><span class="bfl-t">${I.layers}الطابق ${fl}</span><span class="bfl-p"><span class="bfl-bar"><i style="width:${Math.round(dn / AP * 100)}%"></i></span>${dn} / ${AP} مكتملة</span></div><div class="bfl-cells">${cells}</div></div>`;
   }
   const art = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
-  return `<div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-n="blds" aria-label="رجوع">${I.back}</button></div></div>
+  return `<div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div>
   <div class="bwrap">${staleNote()}
     <div class="bstats">${stats}</div>
     <div class="pills">${pills}</div>
@@ -293,7 +293,7 @@ function vApt() {
     return `<button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>`;
   }).join('');
   const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
-  return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div>
+  return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div>
   <div class="bwrap" style="padding-bottom:190px">${staleNote()}
     ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
     <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>تقدم فحص الشقة</b><span>${inf.done} / ${TOTAL} بند</span></div></div>
@@ -332,7 +332,7 @@ function vSec() {
     </div>`;
   }).join('');
   return `<div class="sec-stick">
-      <div class="sec-top"><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div></div>
+      <div class="sec-top"><button class="bhead-back" data-a="go" data-back="1" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div></div>
       <div class="sec-pg"><span class="bar"><i style="width:${pct}%"></i></span><b class="sec-cnt">${dn} / ${sec.items.length}</b><b class="sec-pct">${pct}%</b></div>
     </div>
   <div class="sec-wrap">${staleNote()}${rows}</div>
@@ -457,7 +457,18 @@ function render() {
   S._keep = false;
   hydrate(app);
 }
-function go(n, keep) { S.v.n = n; S._keep = !!keep; render(); if (!keep) window.scrollTo(0, 0); }
+function snapV() { return JSON.parse(JSON.stringify(S.v)); }
+function keepY() { try { history.replaceState({ ...(history.state || {}), y: window.scrollY }, ''); } catch (e) {} }
+function commitNav(rep) {
+  try {
+    const cur = history.state || {}, snap = snapV();
+    if (cur.m) { history.replaceState({ ...cur, v: snap }, ''); return; }
+    if (rep || (cur.v && JSON.stringify(cur.v) === JSON.stringify(snap))) { history.replaceState({ v: snap, y: cur.y || 0, i: cur.i || 0 }, ''); return; }
+    history.pushState({ v: snap, y: 0, i: (cur.i || 0) + 1 }, '');
+  } catch (e) {}
+}
+function go(n, keep, replace) { if (!keep) keepY(); S.v.n = n; S._keep = !!keep; render(); if (!keep) window.scrollTo(0, 0); commitNav(!!(keep || replace)); }
+function goBack() { const s = history.state; if (s && s.i > 0 && !s.m) { history.back(); return true; } return false; }
 
 /* ---------- النوافذ ---------- */
 function openSheet(html, cls = '') {
@@ -465,10 +476,17 @@ function openSheet(html, cls = '') {
   sheet.innerHTML = `<div class="scrim" data-a="close"></div><div class="sh ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   sheet.classList.add('show');
   hydrate(sheet);
+  if (!(history.state && history.state.m)) { try { history.pushState({ ...(history.state || {}), m: 1 }, ''); } catch (e) {} }
 }
-function closeSheet() {
+function closeSheetUI() {
   sheet.classList.remove('show'); sheet.innerHTML = ''; S.sheet = null;
   if (document.body.classList.contains('lock')) { document.body.classList.remove('lock'); document.body.style.top = ''; window.scrollTo(0, S.scrollY || 0); }
+}
+function closeSheet(next) {
+  const marked = !!(history.state && history.state.m);
+  closeSheetUI();
+  if (marked) { S._pop = typeof next === 'function' ? next : true; history.back(); }
+  else if (typeof next === 'function') next();
 }
 function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
@@ -540,7 +558,7 @@ sheet.addEventListener('click', async e => {
     const s = S.sheet; if (!s) return;
     if (s.uploading) { toast('انتظر حتى تكمل الصور'); return; }
     if (!s.photos.length) { toast('اختر صورة أولاً'); return; }
-    const fn = s.onSave; closeSheet(); await fn(s.photos.slice()); return;
+    const fn = s.onSave; closeSheet(() => fn(s.photos.slice())); return;
   }
   if (a === 'mdel') { S.sheet.photos.splice(+t.dataset.i, 1); drawPh(); return; }
   if (a === 'close') return closeSheet();
@@ -560,10 +578,10 @@ sheet.addEventListener('click', async e => {
       extra.remind = rv ? new Date(rv).getTime() : extra.due;
       if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     }
-    const fn = s.onSave; closeSheet(); await fn(text, s.photos.slice(), extra);
+    const fn = s.onSave; closeSheet(() => fn(text, s.photos.slice(), extra));
   }
-  if (a === 'cfm') { const fn = S.sheet && S.sheet.onSave; closeSheet(); if (fn) await fn(); }
-  if (a === 'rsave') { const fn = S.sheet && S.sheet.onSave; const text = (document.getElementById('nt').value || '').trim(); closeSheet(); if (fn) await fn(text); }
+  if (a === 'cfm') { const fn = S.sheet && S.sheet.onSave; closeSheet(() => { if (fn) fn(); }); }
+  if (a === 'rsave') { const fn = S.sheet && S.sheet.onSave; const text = (document.getElementById('nt').value || '').trim(); closeSheet(() => { if (fn) fn(text); }); }
   if (a === 'sigclr') {
     const cv = document.getElementById('sig'); if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     if (S.sheet) S.sheet.sigDrawn = false;
@@ -572,7 +590,7 @@ sheet.addEventListener('click', async e => {
   if (a === 'sigsave') {
     const s = S.sheet; const cv = document.getElementById('sig');
     if (!s || !s.sigDrawn || !cv) return;
-    const data = cv.toDataURL('image/png'); const fn = s.onSave; closeSheet(); await fn(data);
+    const data = cv.toDataURL('image/png'); const fn = s.onSave; closeSheet(() => fn(data));
   }
 });
 function confirmSheet(title, body, label, fn) {
@@ -589,7 +607,7 @@ function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it
 /* ---------- الإجراءات ---------- */
 const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|rok|rback|role)$/;
 const A = {
-  go: d => go(d.n),
+  go: d => { if (d.back && goBack()) return; go(d.n); },
   am: d => { S.authMode = d.m; render(); },
   logout: () => D.logout(),
   menu: () => openSheet(`<h3>${esc((S.me && S.me.name) || '')}</h3><span class="mute lat">${esc(S.email)}</span>
@@ -604,7 +622,7 @@ const A = {
   ctog: d => { const k = S.v.apt + '|' + d.it; S.v.ex = S.v.ex || {}; S.v.ex[k] = S.v.ex[k] !== true; go('sec', true); },
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   sec: d => { S.v.sec = +d.si; go('sec'); },
-  secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec'); },
+  secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec', false, true); },
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
@@ -729,6 +747,18 @@ function startData() {
 window.addEventListener('online', () => { S.stale = false; render(); });
 window.addEventListener('offline', () => { S.stale = true; render(); });
 
+window.addEventListener('popstate', e => {
+  if (S._pop) { const f = S._pop; S._pop = null; if (typeof f === 'function') f(); return; }
+  if (sheet.classList.contains('show')) { closeSheetUI(); return; }
+  const st = e.state || {};
+  if (st.m) { history.back(); return; }
+  if (!st.v) return;
+  const same = JSON.stringify(st.v) === JSON.stringify(snapV());
+  S.v = JSON.parse(JSON.stringify(st.v));
+  if (!same) { S._keep = false; render(); }
+  window.scrollTo(0, st.y || 0);
+});
+try { history.replaceState({ v: snapV(), y: 0, i: 0 }, ''); } catch (e) {}
 if (!D.configured) render();
 else {
   let profUnsub = null;

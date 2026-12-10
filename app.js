@@ -153,12 +153,14 @@ function vApt() {
   const pend = newSubs().filter(s => s.apt === id).length;
   const secs = SECS.map((sec, si) => {
     const open = S.v.open === si, dn = sec.items.filter(x => inf.res[x.id]).length, full = dn === sec.items.length;
+    const secNotes = sn.filter(s => sec.items.some(x => x.id === s.it)).length;
     const rows = open ? sec.items.map(x => {
-      const v = inf.res[x.id], its = sn.filter(s => s.it === x.id);
-      return `<div class="it"><div class="row"><span class="t grow">${x.ar} <span class="mute">${x.en}</span></span>${ro ? `<span class="chip ${v === 'ok' ? 'c-ok' : v === 'fail' ? 'c-wn' : 'c-pend'}">${v === 'ok' ? 'مطابق' : v === 'fail' ? 'ملاحظة' : 'لم يُفحص'}</span>` : `<button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button>`}</div>
-      ${its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('')}</div>`;
+      const v = inf.res[x.id], its = sn.filter(s => s.it === x.id), shown = S.v.ni === x.id && its.length > 0;
+      const tap = its.length ? `data-a="ni" data-it="${x.id}" role="button"` : '';
+      return `<div class="it"><div class="row"><div class="t grow itn" ${tap} style="cursor:${its.length ? 'pointer' : 'default'}"><span>${x.ar} <span class="mute">${x.en}</span></span>${its.length ? ` <span class="chip c-wn">${its.length} ملاحظة ${shown ? '▴' : '▾'}</span>` : ''}</div>${ro ? `<span class="chip ${v === 'ok' ? 'c-ok' : v === 'fail' ? 'c-wn' : 'c-pend'}">${v === 'ok' ? 'مطابق' : v === 'fail' ? 'ملاحظة' : 'لم يُفحص'}</span>` : `<button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button>`}</div>
+      ${shown ? its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('') : ''}</div>`;
     }).join('') : '';
-    return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow" style="font-weight:700">${si + 1} · ${sec.ar}</span><span class="chip ${full ? 'c-ok' : 'c-pend'}">${dn} / ${sec.items.length}</span></button>${rows}</div>`;
+    return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow" style="font-weight:700">${si + 1} · ${sec.ar}</span>${secNotes ? `<span class="chip c-wn">${secNotes} ملاحظة</span>` : ''}<span class="chip ${full ? 'c-ok' : 'c-pend'}">${dn} / ${sec.items.length}</span></button>${rows}</div>`;
   }).join('');
   const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
   return header({ title: `الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`,
@@ -376,6 +378,7 @@ const A = {
   filter: d => { S.v.filter = d.f; go('bldg', true); },
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
+  ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
   rt: d => { S.v.rt = d.t; go('review', true); },
@@ -394,7 +397,7 @@ const A = {
     const id = S.v.apt;
     noteSheet('تسجيل ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, false, (text, photos) => {
       const sid = safeId(id + '_' + d.it + '_' + now());
-      S.v.open = -1; S._keep = true;
+      S.v.open = -1; S.v.ni = null; S._keep = true;
       saveSnag({ id: sid, apt: id, it: d.it, text, photos, status: 'open', at: now(), src: 'eng', by: S.uid });
       S._keep = true;
       saveApt(id, c => setRes(c, d.it, 'fail'));

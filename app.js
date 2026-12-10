@@ -101,10 +101,18 @@ const staleNote = () => S.stale ? `<div class="note c-wn">تشتغل بدون إ
 
 /* ---------- شاشات المهندس ---------- */
 function prioList(sn) {
-  const L = sn.filter(s => s.pri && s.status !== 'closed').sort((a, b) => (a.due || 0) - (b.due || 0));
-  if (!L.length) return '<span class="mute">ماكو ملاحظات أولوية مفتوحة</span>';
-  const SL = { open: 'بانتظار الإصلاح', fixed: 'تنتظر فحصك' };
-  return L.map(s => { const late = s.due && s.due < now(); return `<button class="act" data-a="pview" data-id="${esc(s.id)}" style="width:100%;background:none;border:0;text-align:right;cursor:pointer;font:inherit"><span class="adot" style="background:${late ? '#B42318' : 'var(--acc)'}"></span><div class="grow"><b>${esc(lbl(s.apt))} · ${esc(IT[s.it] ? IT[s.it].ar : '')}</b><span class="mute">الموعد: ${esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span></div><span class="chip ${late ? 'c-bad' : (s.status === 'open' ? 'c-wn' : 'c-p')}">${late ? 'متأخرة' : SL[s.status]}</span></button>`; }).join('');
+  const SOON = 48 * 3600 * 1000;
+  const info = s => { const late = !!s.due && s.due < now(), soon = !late && !!s.due && s.due - now() < SOON; return { late, soon }; };
+  const L = sn.filter(s => s.pri && s.status !== 'closed').sort((a, b) => { const x = info(a), y = info(b); return (y.late - x.late) || ((a.due || 0) - (b.due || 0)); });
+  if (!L.length) return '<div class="pr-empty"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><b>ماكو ملاحظات أولوية حالياً</b><span>كل شي تحت السيطرة</span></div>';
+  const ST = { open: 'بانتظار الإصلاح', fixed: 'تنتظر فحصك' };
+  const clock = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  return '<div class="pl">' + L.map(s => {
+    const { late, soon } = info(s);
+    const badge = late ? '<span class="pr-badge late">متأخرة</span>' : soon ? '<span class="pr-badge soon">قريبة الاستحقاق</span>' : '<span class="pr-badge ok">مجدولة</span>';
+    const [b, f, a] = String(s.apt).split('-');
+    return `<button class="pr" data-a="pview" data-id="${esc(s.id)}"><span class="pr-top">${badge}<span class="pr-st">${ST[s.status] || ''}</span></span><span class="pr-title">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span class="pr-loc">البناية ${esc(b)} – الطابق ${esc(f)} – الشقة ${esc(a)}</span><span class="pr-due">${clock}<span>${esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span></span></button>`;
+  }).join('') + '</div>';
 }
 function checkReminders() {
   if (S.role !== 'eng') return;

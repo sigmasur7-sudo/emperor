@@ -213,3 +213,22 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .sh-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 20px}
 .sh-foot{padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .sh-foot .btn{width:100%}
+
+/* ملاحظات الأولوية: صفوف مضغوطة واضحة */
+.pl{display:flex;flex-direction:column}
+.pr{display:flex;flex-direction:column;gap:3px;padding:10px 4px;border:0;border-top:1px solid #F1EEF7;background:none;text-align:right;cursor:pointer;font:inherit;width:100%}
+.pl .pr:first-child{border-top:0}
+.pr-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pr-badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pr-badge.late{background:#FDECEA;color:#B42318}
+.pr-badge.soon{background:#FFEDC7;color:#8A4204}
+.pr-badge.ok{background:#EEE8F8;color:var(--acc)}
+.pr-st{font-size:11px;color:var(--mute);white-space:nowrap}
+.pr-title{font-size:14px;font-weight:700;color:var(--ink)}
+.pr-loc{font-size:12px;color:var(--mute)}
+.pr-due{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);font-weight:600}
+.pr-due svg{flex:none;color:var(--acc)}
+.pr-empty{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;color:var(--mute);text-align:center}
+.pr-empty svg{color:var(--ok)}
+.pr-empty b{color:var(--ink);font-size:14px;margin-top:4px}
+.pr-empty span{font-size:12px}

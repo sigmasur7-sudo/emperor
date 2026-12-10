@@ -64,7 +64,9 @@ function aptInfo(id) {
   const a = S.apts[id] || {}, res = a.res || {}; let done = 0, failN = 0;
   for (const x of ITEMS) { const v = res[x.id]; if (v) done++; if (v === 'fail') failN++; }
   const open = snagsOf(id).filter(s => s.status !== 'closed').length;
-  return { done, failN, open, res, approved: !!a.approved, sig: a.sig || '', status: a.approved ? 'done' : (failN || open) ? 'snag' : 'pend' };
+  const its = snagsOf(id), openN = its.filter(s => s.status === 'open').length, fixedN = its.filter(s => s.status === 'fixed').length;
+  const status = a.approved ? 'done' : (openN > 0 || (failN > 0 && fixedN === 0)) ? 'snag' : 'pend';
+  return { done, failN, open, res, approved: !!a.approved, sig: a.sig || '', status };
 }
 function bInfo(b) {
   let done = 0, snag = 0, pend = 0;
@@ -76,7 +78,7 @@ const newSubs = () => allSubs().filter(s => !s.rv);
 const mySubs = () => allSubs().filter(s => s.by === S.uid);
 const nameOf = uid => (S.users[uid] && S.users[uid].name) || (uid === S.uid && S.me && S.me.name) || 'الفورمن';
 const pendingUsers = () => Object.values(S.users).filter(u => u.role === 'pending' && !D.isEngEmail(u.email));
-const ST = { done: ['مكتملة الاستلام', 'c-ok'], snag: ['بيها ملاحظات', 'c-wn'], pend: ['غير مستلمة', 'c-pend'] };
+const ST = { done: ['مكتملة', 'c-ok'], snag: ['بانتظار الإصلاح', 'c-wn'], pend: ['بانتظار الفحص', 'c-pend'] };
 const ring = (p, size, track, color, txt, txtColor) => {
   const c = 263.9, d = (Math.min(100, p) / 100 * c).toFixed(1);
   return `<div class="ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 100 100" width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="50" cy="50" r="42" fill="none" stroke="${track}" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${d} ${c}"/></svg><span style="font-size:${Math.round(size * 0.2)}px;color:${txtColor}">${txt}</span></div>`;
@@ -131,7 +133,7 @@ function recentActs(n = 5) {
 function vBlds() {
   const bs = B.map(b => [b, bInfo(b)]);
   return header({ title: 'البنايات', sub: 'اختر بناية لعرض طوابقها وشققها', back: S.role === 'fore' ? 'fhome' : 'home' }) +
-  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بها ملاحظات ${i.snag} · غير مستلمة ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
+  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
 }
 function vHome() {
   const t = { done: 0, snag: 0, pend: 0 };
@@ -152,9 +154,10 @@ function vHome() {
     </div>
   </div>
   <div class="h2"><h2>الشقق</h2></div>
-  <div class="tiles two">
+  <div class="tiles">
     <div class="tile s-done"><b>${t.done}</b><span>مكتملة</span></div>
-    <div class="tile s-pend"><b>${t.pend}</b><span>غير مستلمة</span></div>
+    <div class="tile s-snag"><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
+    <div class="tile s-pend"><b>${t.pend}</b><span>بانتظار الفحص</span></div>
   </div>
   <div class="h2"><h2>ملاحظات الأولوية</h2></div>
   <div class="card">${prioList(sn)}</div>
@@ -180,9 +183,9 @@ function vBldg() {
   }
   return header({ title: `البناية ${b}`, sub: `${FL} طابق · ${FL * AP} شقة`, back: 'blds' }) +
   `<div class="wrap">${staleNote()}
-    <div class="tiles">${[['done', 'مكتملة', i.done, 'var(--ok)'], ['snag', 'بيها ملاحظات', i.snag, 'var(--wn)'], ['pend', 'غير مستلمة', i.pend, 'var(--acc)']].map(([k, l, n, c]) => `<button class="tile ${f === k ? 'sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div>
-    <div class="pills">${[['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بيها ملاحظات'], ['pend', 'غير مستلمة']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('')}</div>
-    <div class="legend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بها ملاحظات</span><span><i class="dot d-pend"></i>غير مستلمة</span></div>
+    <div class="tiles">${[['done', 'مكتملة', i.done, 'var(--ok)'], ['snag', 'بانتظار الإصلاح', i.snag, 'var(--wn)'], ['pend', 'بانتظار الفحص', i.pend, 'var(--acc)']].map(([k, l, n, c]) => `<button class="tile ${f === k ? 'sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div>
+    <div class="pills">${[['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('')}</div>
+    <div class="legend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
     ${rows}</div>`;
 }
 
@@ -214,7 +217,7 @@ function vApt() {
   return header({ title: `الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`,
     extra: `<div class="prog"><div class="row" style="justify-content:space-between"><span class="mute">بنود الفحص</span><b>${inf.done} / ${TOTAL} · ملاحظات مفتوحة ${inf.open}</b></div><div class="bar"><i style="width:${inf.done / TOTAL * 100}%;background:var(--acc)"></i></div></div>` }) +
   `<div class="wrap" style="padding-bottom:${ro ? 16 : 250}px">${staleNote()}${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}${secs}</div>
-  ${ro ? '' : `<div class="foot"><div class="row">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div><span class="mute" style="text-align:center;font-size:11px">${inf.approved ? 'الشقة مكتملة الاستلام' : can ? 'كل البنود مطابقة، تكدر تعتمد بعد التوقيع' : 'الاعتماد يتفعّل بعد فحص كل البنود وإغلاق الملاحظات'}</span></div>`}`;
+  ${ro ? '' : `<div class="foot"><div class="row">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div><span class="mute" style="text-align:center;font-size:11px">${inf.approved ? 'الشقة مكتملة' : can ? 'كل البنود مطابقة، تكدر تعتمد بعد التوقيع' : 'الاعتماد يتفعّل بعد فحص كل البنود وإغلاق الملاحظات'}</span></div>`}`;
 }
 
 function vSnags() {

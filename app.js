@@ -114,28 +114,38 @@ function vBlds() {
 }
 function vHome() {
   const t = { done: 0, snag: 0, pend: 0 };
-  const bs = B.map(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; return [b, i]; });
+  B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; });
   const all = FL * AP * B.length, pct = Math.round(t.done / all * 100);
   const sn = Object.values(S.snags).filter(s => IT[s.it]);
   const so = sn.filter(s => s.status === 'open').length, sf = sn.filter(s => s.status === 'fixed').length, sc = sn.filter(s => s.status === 'closed').length;
   const nn = newSubs().length, pu = pendingUsers().length;
-  return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'مهندس الميكانيك · الاستلام النهائي',
-    right: `<button class="ib" data-a="go" data-n="review" aria-label="تحديثات الفورمن" data-tip="تحديثات الفورمن: تحديثات بانتظار اعتمادك">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" aria-label="الحسابات" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" aria-label="القائمة" data-tip="المساعدة وتسجيل الخروج">${ic.menu}</button>` }) +
-  `<div class="wrap">${staleNote()}
-  ${pu ? `<button class="note c-p" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب جديد بانتظار موافقتك</b></span>${ic.chev}</button>` : ''}
+  const bs = B.map(b => [b, bInfo(b)]);
+  const alerts = (pu ? `<button class="note c-p" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب بانتظار موافقتك</b></span>${ic.chev}</button>` : '')
+    + (nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
+  return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'لوحة متابعة المشروع',
+    right: `<button class="ib" data-a="go" data-n="review" data-tip="تحديثات الفورمن: تحديثات بانتظار اعتمادك" aria-label="تحديثات الفورمن">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="القائمة">${ic.menu}</button>` }) +
+  `<div class="wrap">${staleNote()}${alerts}
   <div class="hero">
     <div class="hero-top">${ring(pct, 96, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
-      <div class="grow"><div class="hl">نسبة الاستلام النهائي</div><div class="hb">${t.done} <span>من ${all} شقة</span></div><div class="hs">طريقة الحساب: عدد الشقق المعتمدة ÷ إجمالي الشقق (${all}). الشقة تُعتبر معتمدة بعد فحص كل بنودها، وإغلاق ملاحظاتها، والتوقيع عليها.</div></div>
+      <div class="grow"><div class="hl">نسبة الإنجاز النهائي للمشروع</div><div class="hb">${t.done} <span>من ${all} شقة معتمدة</span></div><div class="hs">النسبة = الشقق المعتمدة ÷ إجمالي الشقق. الشقة تُعتمد بعد فحص بنودها وإغلاق ملاحظاتها والتوقيع.</div></div>
     </div>
-    <div class="chips4"><div class="c4"><b>${all}</b><span>إجمالي الشقق</span></div><div class="c4"><b>${t.done}</b><span>مكتملة</span></div><div class="c4"><b>${t.snag}</b><span>بها ملاحظات</span></div><div class="c4"><b>${t.pend}</b><span>غير مستلمة</span></div></div>
   </div>
-  ${nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b><br><span style="font-size:12px">بانتظار اعتمادك</span></span>${ic.chev}</button>` : ''}
-  <div class="h2"><button class="lnk" data-a="go" data-n="blds">عرض جميع البنايات</button><h2>البنايات</h2></div>
-  <div class="bsum">${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bmini" data-a="bldg" data-b="${b}"><b>${b}</b><span>مكتملة ${p}%</span><span class="mute">ملاحظات ${i.snag}</span></button>`; }).join('')}</div>
+  <div class="h2"><h2>الشقق</h2></div>
+  <div class="tiles two">
+    <div class="tile s-done"><b>${t.done}</b><span>مكتملة</span></div>
+    <div class="tile s-pend"><b>${t.pend}</b><span>غير مستلمة</span></div>
+  </div>
+  <div class="h2"><h2>الملاحظات</h2><button class="lnk" data-a="go" data-n="snags">عرض الكل</button></div>
+  <div class="tiles">
+    <button class="tile s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
+    <button class="tile s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
+    <button class="tile s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
+  </div>
+  <div class="h2"><h2>ملخص البنايات</h2><button class="lnk" data-a="go" data-n="blds">كل البنايات</button></div>
+  <div class="bsum">${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bmini" data-a="bldg" data-b="${b}"><b>${b}</b><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span><span>${p}% مكتملة</span></button>`; }).join('')}</div>
   <div class="h2"><h2>آخر النشاطات</h2></div>
   <div class="card">${recentActs().map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div>
-  <div class="h2"><button class="lnk" data-a="go" data-n="snags">عرض الكل</button><h2>متابعة الملاحظات</h2></div>
-  <div class="tiles">${[['open', so, 'بانتظار الإصلاح', 'var(--wn)'], ['fixed', sf, 'تنتظر فحصك', 'var(--acc)'], ['closed', sc, 'مغلقة', 'var(--ok)']].map(([k, n, l, c]) => `<button class="tile" data-a="snagtab" data-st="${k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div></div>`;
+  </div>`;
 }
 
 function vBldg() {

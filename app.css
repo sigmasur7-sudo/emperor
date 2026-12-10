@@ -189,3 +189,16 @@ input,textarea{font-family:inherit}
 .srow .sp{padding:8px 12px;font-size:13px;border-radius:12px;flex:none}
 .srow.sopen{border-color:var(--acc)}
 .sdet{display:flex;flex-direction:column;gap:10px;border-top:1px solid #F1EEF7;padding-top:10px}
+
+/* لوحة الرئيسية: ألوان ثابتة للحالات في كل الصفحات */
+.tiles.two{grid-template-columns:1fr 1fr}
+.tile.s-done,.tile.s-ok{background:#DDF3E7;border-color:#BFE6D2}
+.tile.s-done b,.tile.s-ok b{color:#1F7A4D}
+.tile.s-pend{background:#E7E4EE;border-color:#D2CEDD}
+.tile.s-pend b{color:#4F4A5C}
+.tile.s-snag{background:#FFEDC7;border-color:#F5DDA8}
+.tile.s-snag b{color:#8A4204}
+.tile.s-fix{background:#EEE8F8;border-color:#CFC3E8}
+.tile.s-fix b{color:var(--acc)}
+.tile.s-done span,.tile.s-pend span,.tile.s-snag span,.tile.s-fix span,.tile.s-ok span{color:#4F4A5C}
+.bmini .bar{width:100%;height:6px}

@@ -182,7 +182,7 @@ function vHome() {
     + (nn ? `<button class="note c-wn dash-alert" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   const who = esc((S.me && S.me.name) || 'المهندس');
-  const top = `<header class="hm-top"><div class="hm-brand">${logo}<div class="hm-proj"><b>EMPEROR HILLS</b><span>مشروع سكني</span></div></div><span class="hm-div"></span><div class="hm-eng"><b>${who}</b><span>مهندس المشروع</span></div></header>`;
+  const top = `<header class="hm-top"><div class="hm-brand">${logo}<div class="hm-proj"><b>EMPEROR HILLS</b></div></div><span class="hm-div"></span><div class="hm-eng"><b>${who}</b></div></header>`;
   const qa = [
     { l: 'المساعدة', ico: I.help, n: 0, a: 'data-a="menu" data-tip="المساعدة وتسجيل الخروج"' },
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },

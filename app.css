@@ -505,7 +505,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .hm-proj span{font-size:11px;color:var(--mute)}
 .hm-div{width:1px;align-self:stretch;background:var(--line);flex:none}
 .hm-eng{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
-.hm-eng b{font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hm-eng b{font-size:14px;font-weight:800;color:var(--ink);line-height:1.35;overflow-wrap:anywhere;max-width:100%}
 .hm-eng span{font-size:11px;color:var(--mute)}
 .qa-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 2px}
 .qa{position:relative;background:var(--p2);border:0;border-radius:18px;padding:10px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font:inherit;color:var(--acc);min-width:0}

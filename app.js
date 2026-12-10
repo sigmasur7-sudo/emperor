@@ -246,13 +246,22 @@ function vBldg() {
   </div>`;
 }
 
-function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => `<button data-a="lb" data-id="${esc(x)}" aria-label="عرض الصورة"><img data-ph="${esc(x)}" alt="صورة ملاحظة"${S.photos[x] ? ` src="${S.photos[x]}"` : ''}></button>`).join('')}</div>` : ''; }
+function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => { const src = S.photos[x] || ''; const vid = src.startsWith('data:video'); return `<button data-a="lb" data-id="${esc(x)}" aria-label="عرض المرفق">${vid ? `<video data-ph="${esc(x)}" muted playsinline preload="metadata"${src ? ` src="${src}"` : ''}></video><span class="play">▶</span>` : `<img data-ph="${esc(x)}" alt="مرفق ملاحظة"${src ? ` src="${src}"` : ''}>`}</button>`; }).join('')}</div>` : ''; }
 const okImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+const okVid = s => typeof s === 'string' && /^data:video\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s);
+const okMedia = s => okImg(s) || okVid(s);
+function fillMedia(el, d) {
+  const vid = d.startsWith('data:video');
+  if (vid === (el.tagName === 'VIDEO')) { if (el.getAttribute('src') !== d) el.src = d; return; }
+  const n = document.createElement(vid ? 'video' : 'img'); n.dataset.ph = el.dataset.ph;
+  if (vid) { n.muted = true; n.playsInline = true; n.preload = 'metadata'; } else n.alt = 'مرفق ملاحظة';
+  n.src = d; el.replaceWith(n);
+}
 function hydrate(root) {
-  root.querySelectorAll('img[data-ph]').forEach(img => {
-    const id = img.dataset.ph;
-    if (S.photos[id]) { if (!img.src) img.src = S.photos[id]; return; }
-    D.getPhoto(id).then(d => { if (okImg(d)) { S.photos[id] = d; document.querySelectorAll(`img[data-ph="${CSS.escape(id)}"]`).forEach(x => { x.src = d; }); } }).catch(() => {});
+  root.querySelectorAll('[data-ph]').forEach(el => {
+    const id = el.dataset.ph;
+    if (S.photos[id]) { if (!el.getAttribute('src')) fillMedia(el, S.photos[id]); return; }
+    D.getPhoto(id).then(d => { if (okMedia(d)) { S.photos[id] = d; document.querySelectorAll(`[data-ph="${CSS.escape(id)}"]`).forEach(x => fillMedia(x, d)); } }).catch(() => {});
   });
 }
 
@@ -319,7 +328,7 @@ function vSec() {
         <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
       ${folded ? `<div class="ic-sum" data-a="ctog" data-it="${x.id}"><span class="chip c-wn">${cnt}</span><span class="chip ${anyOpen ? 'c-wn' : 'c-p'}">${anyOpen ? 'بانتظار الإصلاح' : 'تنتظر فحصك'}</span><span class="ic-more">عرض التفاصيل ‹</span></div>` : notes}
       ${hasN && !folded ? `<div class="ic-sum ic-fold" data-a="ctog" data-it="${x.id}"><span class="ic-more">طيّ البطاقة ›</span></div>` : ''}
-      ${folded ? '' : `<div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">إضافة ملاحظة${ic.list}</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">إضافة صورة${ic.cam}</button></div>`}
+      ${folded ? '' : `<div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">إضافة ملاحظة${ic.list}</button></div>`}
     </div>`;
   }).join('');
   return `<div class="sec-stick">
@@ -465,11 +474,12 @@ function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
   const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input type="datetime-local" id="remind"></label></div>` : '';
   openSheet(`<h3>${title}</h3><span class="mute">${sub}</span>${pick}<label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
-  <span class="mute">الصور${needPhoto ? ' (لازم صورة وحدة على الأقل)' : ''}</span><div class="thumbs" id="ph"></div>
-  <div class="row"><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label><label class="upl">${ic.list}المعرض<input type="file" accept="image/*" multiple data-up="1"></label></div>
+  <span class="mute">المرفقات (كل صورة أو فيديو يرتبط بهذه الملاحظة فقط)</span><div class="thumbs" id="ph"></div>
+  <div class="row"><label class="upl">${ic.list}إضافة صورة<input type="file" accept="image/*" multiple data-up="1"></label><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label></div>
+  <div class="row"><label class="upl">إضافة فيديو<input type="file" accept="video/*" data-up="1"></label></div>
   <div class="row acts"><button class="btn pri grow" data-a="ssave">حفظ</button><button class="btn" data-a="close">إلغاء</button></div>`);
 }
-function drawPh() { const el = document.getElementById('ph'); if (!el || !S.sheet) return; el.innerHTML = S.sheet.photos.map(x => `<img src="${S.photos[x]}" alt="صورة مرفوعة">`).join('') + (S.sheet.uploading ? `<span class="mute">جاري التجهيز (${S.sheet.uploading})…</span>` : ''); }
+function drawPh() { const el = document.getElementById('ph'); if (!el || !S.sheet) return; el.innerHTML = S.sheet.photos.map((x, i) => { const src = S.photos[x] || ''; const media = src.startsWith('data:video') ? `<video src="${src}" muted playsinline></video>` : `<img src="${src}" alt="مرفق">`; return `<div class="mprev">${media}<button type="button" class="mdel" data-a="mdel" data-i="${i}" aria-label="حذف المرفق">×</button></div>`; }).join('') + (S.sheet.uploading ? `<span class="mute">جاري التجهيز (${S.sheet.uploading})…</span>` : ''); }
 async function toDataUrl(file, max, q) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -478,16 +488,27 @@ async function toDataUrl(file, max, q) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', q);
 }
+async function readFileUrl(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); }
 sheet.addEventListener('change', async e => {
   const inp = e.target.closest('[data-up]'); if (!inp || !S.sheet) return;
   const files = [...inp.files]; inp.value = '';
   for (const f of files) {
     S.sheet.uploading++; drawPh();
     try {
-      let d = await toDataUrl(f, 1280, 0.7); if (d.length > 900000) d = await toDataUrl(f, 900, 0.6);
-      if (d.length > 950000) throw new Error('big');
+      let d;
+      if (f.type.startsWith('video/')) {
+        if (f.size > 600000) throw new Error('video-big');
+        d = await readFileUrl(f);
+        if (!okVid(d)) throw new Error('video-type');
+      } else {
+        d = await toDataUrl(f, 1280, 0.7); if (d.length > 900000) d = await toDataUrl(f, 900, 0.6);
+        if (d.length > 950000) throw new Error('big');
+      }
       const id = await D.addPhoto(d, S.uid); S.photos[id] = d; if (S.sheet) S.sheet.photos.push(id);
-    } catch (err) { console.error(err); toast('ما انحفظت الصورة، جرب صورة ثانية'); }
+    } catch (err) {
+      console.error(err);
+      toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : 'ما انحفظ الملف، جرب ثاني');
+    }
     if (S.sheet) { S.sheet.uploading--; drawPh(); }
   }
 });
@@ -521,6 +542,7 @@ sheet.addEventListener('click', async e => {
     if (!s.photos.length) { toast('اختر صورة أولاً'); return; }
     const fn = s.onSave; closeSheet(); await fn(s.photos.slice()); return;
   }
+  if (a === 'mdel') { S.sheet.photos.splice(+t.dataset.i, 1); drawPh(); return; }
   if (a === 'close') return closeSheet();
   if (a === 'logout') { closeSheet(); return D.logout(); }
   if (a === 'ssave') {
@@ -583,28 +605,12 @@ const A = {
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   sec: d => { S.v.sec = +d.si; go('sec'); },
   secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec'); },
-  ephoto: d => {
-    const id = S.v.apt, it = d.it;
-    const open = snagsOf(id).filter(s => s.it === it && s.status !== 'closed');
-    const target = open.length ? open[open.length - 1] : null;
-    S.sheet = { photos: [], uploading: 0, needPhoto: false, pri: false, onSave: photos => {
-      if (target) { const cur = S.snags[target.id]; if (cur) saveSnag({ ...cur, photos: [...(cur.photos || []), ...photos] }); }
-      else {
-        const sid = safeId(id + '_' + it + '_' + now());
-        S.v.open = -1; S.v.ni = null; S._keep = true; (S.v.ex = S.v.ex || {})[id + '|' + it] = false;
-        saveSnag({ id: sid, apt: id, it, text: 'صورة مرفقة بالبند', photos, status: 'open', at: now(), src: 'eng', by: S.uid, pri: false, due: null, remind: null });
-        saveApt(id, c => setRes(c, it, 'fail'));
-      }
-      toast('انحفظت الصورة');
-    } };
-    openSheet(`<h3>إضافة صورة</h3><span class="mute">${esc(IT[it] ? IT[it].ar : '')}${target ? ' · تنرفق بالملاحظة المفتوحة' : ' · ما فيه ملاحظة مفتوحة، راح تنسجل ملاحظة جديدة'}</span><div class="thumbs" id="ph"></div><div class="row"><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label><label class="upl">${ic.list}المعرض<input type="file" accept="image/*" multiple data-up="1"></label></div><div class="row acts"><button class="btn pri grow" data-a="psave">حفظ الصور</button><button class="btn" data-a="close">إلغاء</button></div>`);
-  },
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
   rt: d => { S.v.rt = d.t; go('review', true); },
-  lb: d => { const src = S.photos[d.id]; if (!src) return; openSheet(`<div class="lb" data-a="close"><img src="${src}" alt="صورة الملاحظة"></div>`); },
+  lb: d => { const src = S.photos[d.id]; if (!src) return; if (src.startsWith('data:video')) { openSheet(`<div class="lb"><video src="${src}" controls playsinline></video></div><div class="sh-foot"><button class="btn" data-a="close">إغلاق</button></div>`); return; } openSheet(`<div class="lb" data-a="close"><img src="${src}" alt="صورة الملاحظة"></div>`); },
   role: d => { const u = S.users[d.u]; if (!u) return; S.users = { ...S.users, [d.u]: { ...u, role: d.r } }; render(); D.setRole(d.u, d.r).then(() => toast(d.r === 'fore' ? 'تفعّل الحساب' : 'توقف الحساب')).catch(fail); },
   eok: d => {
     const id = S.v.apt, inf = aptInfo(id), cur = inf.res[d.it];

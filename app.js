@@ -781,3 +781,15 @@ else {
 }
 setInterval(() => checkReminders(), 60000);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+/* زر الرجوع في أندرويد: يرجع داخل التطبيق، ويخرج فقط من الصفحة الرئيسية */
+function initNativeBack() {
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (!P || typeof P.addListener !== 'function') return;
+  P.addListener('backButton', () => {
+    if (sheet.classList.contains('show')) { closeSheet(); return; }
+    if (goBack()) return;
+    if (typeof P.exitApp === 'function') P.exitApp();
+  });
+}
+initNativeBack();

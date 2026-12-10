@@ -495,3 +495,22 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .reqs{background:#fff;border:1px solid var(--wnbd);background:var(--wnbg);color:var(--wn);border-radius:16px;padding:10px 12px;font-size:13px;pointer-events:auto}
 .reqs ul{margin:6px 0 0;padding-inline-start:18px}
 .apfoot .row{align-items:center}
+
+/* الصفحة الرئيسية بالتصميم المرجعي: رأس المهندس، أيقونات بعناوين، ومربعات الإنجاز */
+.hm-top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 2px 4px}
+.hm-brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1.1}
+.hm-brand img{width:34px;height:auto;flex:none}
+.hm-proj{display:flex;flex-direction:column;min-width:0}
+.hm-proj b{font-size:13px;font-weight:800;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left}
+.hm-proj span{font-size:11px;color:var(--mute)}
+.hm-div{width:1px;align-self:stretch;background:var(--line);flex:none}
+.hm-eng{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
+.hm-eng b{font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hm-eng span{font-size:11px;color:var(--mute)}
+.qa-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 2px}
+.qa{position:relative;background:var(--p2);border:0;border-radius:18px;padding:10px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font:inherit;color:var(--acc);min-width:0}
+.qa-ico{width:38px;height:38px;border-radius:13px;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--acc);box-shadow:0 2px 6px rgba(59,38,103,.08)}
+.qa-l{font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap}
+.qa .badge{top:-5px;right:-5px;left:auto}
+.dash{gap:10px}
+.dash .hero2{padding:14px 16px}

@@ -171,23 +171,30 @@ function vHome() {
   const prioN = sn.filter(s => s.pri && s.status !== 'closed').length;
   const nn = newSubs().length, pu = pendingUsers().length;
   const bs = B.map(b => [b, bInfo(b)]);
-  const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const I = {
     check: sv(22, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
     wrench: sv(22, '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
-    search: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="11" cy="11" r="3"/><path d="M13.3 13.3L16 16"/>')
+    search: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="11" cy="11" r="3"/><path d="M13.3 13.3L16 16"/>'),
+    help: sv(24, '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>')
   };
   const alerts = (pu ? `<button class="note c-p dash-alert" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب بانتظار موافقتك</b></span>${ic.chev}</button>` : '')
     + (nn ? `<button class="note c-wn dash-alert" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
-  return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'لوحة متابعة المشروع',
-    right: `<button class="ib" data-a="go" data-n="prio" data-tip="ملاحظات الأولوية" aria-label="ملاحظات الأولوية">${prioN ? `<span class="badge">${prioN}</span>` : ''}${ic.flag}</button><button class="ib" data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="المساعدة">${ic.menu}</button>` }) +
-  `<div class="wrap dash">${staleNote()}${alerts}
+  const who = esc((S.me && S.me.name) || 'المهندس');
+  const top = `<header class="hm-top"><div class="hm-brand">${logo}<div class="hm-proj"><b>EMPEROR HILLS</b><span>مشروع سكني</span></div></div><span class="hm-div"></span><div class="hm-eng"><b>${who}</b><span>مهندس المشروع</span></div></header>`;
+  const qa = [
+    { l: 'المساعدة', ico: I.help, n: 0, a: 'data-a="menu" data-tip="المساعدة وتسجيل الخروج"' },
+    { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
+    { l: 'التنبيهات', ico: ic.bell, n: nn, a: 'data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن"' },
+    { l: 'الأولوية', ico: ic.flag, n: prioN, a: 'data-a="go" data-n="prio" data-tip="ملاحظات الأولوية"' }
+  ].map(q => `<button class="qa" ${q.a} aria-label="${q.l}"><span class="qa-ico">${q.ico}</span><span class="qa-l">${q.l}</span>${q.n ? `<span class="badge">${q.n}</span>` : ''}</button>`).join('');
+  return `<div class="wrap dash">${staleNote()}${top}<div class="qa-row">${qa}</div>${alerts}
   <section class="hero2">${art}
     <div class="hero2-txt">
       <span class="hl">نسبة الإنجاز للمشروع</span>
-      <div class="hb">${t.done} <span>من ${all} شقة مكتملة</span></div>
-      <p class="hs">المعتمدة ÷ إجمالي الشقق (${all})</p>
+      <div class="hb">${pct}%</div>
+      <p class="hs">${t.done} من ${all} شقة معتمدة</p>
     </div>
     ${ring(pct, 72, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
   </section>
@@ -205,12 +212,11 @@ function vHome() {
     </div>
     <div class="col-b">
       <div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">الكل</button><h2>ملخص البنايات</h2></div>
-      ${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bsr" data-a="bldg" data-b="${b}"><span class="bsr-code">${b}</span><span class="bsr-mid"><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span></span><span class="bsr-p">${p}%</span></button>`; }).join('')}
+      ${bs.map(([b, i]) => { const p = Math.round(i.done / (FL * AP) * 100); return `<button class="bsr" data-a="bldg" data-b="${b}"><span class="bsr-code">${b}</span><span class="bsr-mid"><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span></span><span class="bsr-p">${p}%</span></button>`; }).join('')}
     </div>
   </div>
   </div>`;
 }
-
 function vBldg() {
   const b = S.v.b, i = bInfo(b), f = S.v.filter, fore = S.role === 'fore';
   const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

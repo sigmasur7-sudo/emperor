@@ -284,3 +284,41 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .bsr-code{font-weight:800;font-size:16px;color:var(--acc);min-width:34px;direction:ltr}
 .bsr-mid{flex:1;min-width:0}
 .bsr-p{font-size:12px;font-weight:700;color:var(--mute);min-width:34px;direction:ltr;text-align:left}
+
+/* الرئيسية: كل الأقسام في شاشة واحدة بدون تمرير */
+.hd{padding:34px 16px 8px}
+.hd .logo{width:40px;height:40px;border-radius:13px}
+.ib{width:40px;height:40px;border-radius:13px}
+.dash{padding-top:8px;padding-bottom:98px;gap:8px;overflow:hidden}
+.dash .dash-alert{padding:7px 12px;font-size:12px}
+.dash .hero2{padding:12px 14px;gap:10px;border-radius:20px}
+.dash .hero2 .hl{font-size:12px}
+.dash .hero2 .hb{font-size:20px}
+.dash .hero2 .hb span{font-size:12px}
+.dash .hero2 .hs{font-size:10.5px}
+.dash .tiles.big{gap:8px}
+.dash .tiles.big .tile{min-height:0;padding:9px 8px;border-radius:16px;gap:2px;justify-content:flex-start}
+.dash .tiles.big .tile b{font-size:20px}
+.dash .tiles.big .tile span:last-child{font-size:10.5px;line-height:1.25}
+.dash .tic{width:28px;height:28px;border-radius:10px;margin-bottom:2px}
+.dash .tic svg{width:16px;height:16px}
+.dash .h2{padding:0 2px}
+.dash .h2 h2{font-size:14px}
+.dash .lnk.pill{padding:3px 10px;font-size:11px}
+.dash .dash-card{padding:0 12px;gap:0;border-radius:18px}
+.dash .pc{padding:7px 2px;gap:5px;border-left-width:3px;border-radius:12px}
+.dash .pc-ico{width:24px;height:24px;border-radius:8px}
+.dash .pc-title{font-size:13px}
+.dash .pc-badge{font-size:10px;padding:3px 7px}
+.dash .pc-chip{font-size:11px;padding:3px 7px}
+.dash .pc-foot{padding-top:5px}
+.dash .pc-dt{font-size:11px}
+.dash .cols{gap:10px}
+.dash .col-n,.dash .col-b{gap:6px}
+.dash .nstat{padding:6px 9px;border-radius:13px;gap:8px}
+.dash .nstat b{font-size:16px;min-width:26px}
+.dash .nstat span{font-size:10.5px}
+.dash .bsr{padding:6px 8px;border-radius:13px;gap:6px}
+.dash .bsr-code{font-size:13px;min-width:30px}
+.dash .bsr-p{font-size:11px;min-width:30px}
+.dash .bar{height:5px}

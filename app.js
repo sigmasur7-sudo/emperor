@@ -126,7 +126,7 @@ function prioList(sn) {
     const [b, f, a] = String(s.apt).split('-');
     return `<button class="pc ${tone}" data-a="pview" data-id="${esc(s.id)}">
       <span class="pc-row1"><span class="pc-ico">${I.wrench}</span><span class="pc-title">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span class="pc-badge ${tone}">${late ? I.alert : ''}${label}</span></span>
-      <span class="pc-chips"><span class="pc-chip">${I.bld}${esc(b)}</span><span class="pc-chip">${I.floor}Floor ${esc(f)}</span><span class="pc-chip">${I.door}Apt. ${esc(a)}</span></span>
+      <span class="pc-chips"><span class="pc-chip">${I.bld}${esc(b)}</span><span class="pc-chip">${I.floor}F${esc(f)}</span><span class="pc-chip">${I.door}Apt. ${esc(a)}</span></span>
       <span class="pc-foot"><span class="pc-dt">${I.cal}${esc(fDate(s.due || 0))}</span><span class="pc-sep"></span><span class="pc-dt${late ? ' late' : ''}">${I.clock}${esc(fTime(s.due || 0))}</span></span>
     </button>`;
   }).join('') + '</div>';

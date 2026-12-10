@@ -98,6 +98,27 @@ function nav() {
 const staleNote = () => S.stale ? `<div class="note c-wn">تشتغل بدون إنترنت. التغييرات تنحفظ بالموبايل وتنرسل أول ما يرجع الاتصال.</div>` : '';
 
 /* ---------- شاشات المهندس ---------- */
+function prioList(sn) {
+  const L = sn.filter(s => s.pri && s.status !== 'closed').sort((a, b) => (a.due || 0) - (b.due || 0));
+  if (!L.length) return '<span class="mute">ماكو ملاحظات أولوية مفتوحة</span>';
+  const SL = { open: 'بانتظار الإصلاح', fixed: 'تنتظر فحصك' };
+  return L.map(s => { const late = s.due && s.due < now(); return `<button class="act" data-a="pview" data-id="${esc(s.id)}" style="width:100%;background:none;border:0;text-align:right;cursor:pointer;font:inherit"><span class="adot" style="background:${late ? '#B42318' : 'var(--acc)'}"></span><div class="grow"><b>${esc(lbl(s.apt))} · ${esc(IT[s.it] ? IT[s.it].ar : '')}</b><span class="mute">الموعد: ${esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span></div><span class="chip ${late ? 'c-bad' : (s.status === 'open' ? 'c-wn' : 'c-p')}">${late ? 'متأخرة' : SL[s.status]}</span></button>`; }).join('');
+}
+function checkReminders() {
+  if (S.role !== 'eng') return;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem('emp_rem') || '[]'); } catch (e) {}
+  let changed = false;
+  for (const s of Object.values(S.snags)) {
+    if (!s.pri || s.status === 'closed' || !s.remind || seen.includes(s.id) || s.remind > now()) continue;
+    seen.push(s.id); changed = true;
+    const body = lbl(s.apt) + ' · ' + (IT[s.it] ? IT[s.it].ar : '');
+    toast('تذكير: ملاحظة أولوية · ' + body);
+    if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(reg => reg.showNotification('EMPEROR · ملاحظة أولوية', { body, icon: 'icons/icon-192.png', tag: s.id })).catch(() => {});
+    }
+  }
+  if (changed) { try { localStorage.setItem('emp_rem', JSON.stringify(seen.slice(-300))); } catch (e) {} }
+}
 function recentActs() {
   const ev = [];
   for (const s of Object.values(S.snags)) if (IT[s.it]) {
@@ -135,6 +156,8 @@ function vHome() {
     <div class="tile s-done"><b>${t.done}</b><span>مكتملة</span></div>
     <div class="tile s-pend"><b>${t.pend}</b><span>غير مستلمة</span></div>
   </div>
+  <div class="h2"><h2>ملاحظات الأولوية</h2></div>
+  <div class="card">${prioList(sn)}</div>
   <div class="h2"><h2>الملاحظات</h2><button class="lnk" data-a="go" data-n="snags">عرض الكل</button></div>
   <div class="tiles">
     <button class="tile s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
@@ -208,8 +231,8 @@ function vSnags() {
       : s.status === 'fixed' ? `<div class="row"><button class="btn ok grow" data-a="sclose" data-id="${esc(s.id)}">فحصتها · إغلاق</button><button class="btn bad" data-a="sopen" data-id="${esc(s.id)}">ما تصلّحت</button></div>`
       : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`;
     return `<div class="card srow${on ? ' sopen' : ''}">
-      <div class="row"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(where(s.apt))}</b><span class="mute" style="display:block;font-size:12px">${esc(IT[s.it].ar)}</span></div><span class="chip ${SC[s.status]}">${SL[s.status]}</span><button class="btn sp" data-a="sprev" data-id="${esc(s.id)}">${on ? 'إغلاق' : 'معاينة'}</button></div>
-      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(new Date(s.at || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
+      <div class="row"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(where(s.apt))}</b><span class="mute" style="display:block;font-size:12px">${esc(IT[s.it].ar)}</span></div>${s.pri ? '<span class="chip c-bad">أولوية</span>' : ''}<span class="chip ${SC[s.status]}">${SL[s.status]}</span><button class="btn sp" data-a="sprev" data-id="${esc(s.id)}">${on ? 'إغلاق' : 'معاينة'}</button></div>
+      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(new Date(s.at || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}${s.pri ? '<span class="chip c-bad" style="align-self:flex-start">الموعد النهائي: ' + esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' })) + '</span>' : ''}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
     </div>`;
   };
   return header({ title: 'متابعة الملاحظات', sub: 'من الملاحظة لحد الإصلاح والإغلاق', back: 'home' }) +
@@ -321,9 +344,10 @@ function openSheet(html) {
   hydrate(sheet);
 }
 function closeSheet() { sheet.classList.remove('show'); sheet.innerHTML = ''; S.sheet = null; }
-function noteSheet(title, sub, needPhoto, onSave, initial) {
-  S.sheet = { photos: [], uploading: 0, needPhoto, onSave };
-  openSheet(`<h3>${title}</h3><span class="mute">${sub}</span><label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
+function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
+  S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
+  const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input type="datetime-local" id="remind"></label></div>` : '';
+  openSheet(`<h3>${title}</h3><span class="mute">${sub}</span>${pick}<label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
   <span class="mute">الصور${needPhoto ? ' (لازم صورة وحدة على الأقل)' : ''}</span><div class="thumbs" id="ph"></div>
   <div class="row"><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label><label class="upl">${ic.list}المعرض<input type="file" accept="image/*" multiple data-up="1"></label></div>
   <div class="row acts"><button class="btn pri grow" data-a="ssave">حفظ</button><button class="btn" data-a="close">إلغاء</button></div>`);
@@ -368,6 +392,12 @@ function initSig() {
 sheet.addEventListener('click', async e => {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a;
+  if (a === 'ptype') {
+    S.sheet.pri = t.dataset.v === 'p';
+    sheet.querySelectorAll('[data-a="ptype"]').forEach(b => b.classList.toggle('on', b === t));
+    const pf = document.getElementById('pfields'); if (pf) pf.style.display = S.sheet.pri ? 'flex' : 'none';
+    return;
+  }
   if (a === 'close') return closeSheet();
   if (a === 'logout') { closeSheet(); return D.logout(); }
   if (a === 'ssave') {
@@ -376,7 +406,16 @@ sheet.addEventListener('click', async e => {
     if (!text) { toast('اكتب وصف الملاحظة'); return; }
     if (s.uploading) { toast('انتظر حتى تكمل الصور'); return; }
     if (s.needPhoto && !s.photos.length) { toast('صوّر الملاحظة أولاً'); return; }
-    const fn = s.onSave; closeSheet(); await fn(text, s.photos.slice());
+    const extra = { pri: !!s.pri };
+    if (s.pri) {
+      const dv = document.getElementById('due').value;
+      if (!dv) { toast('حدد الموعد النهائي للمعالجة'); return; }
+      extra.due = new Date(dv).getTime();
+      const rv = document.getElementById('remind').value;
+      extra.remind = rv ? new Date(rv).getTime() : extra.due;
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    }
+    const fn = s.onSave; closeSheet(); await fn(text, s.photos.slice(), extra);
   }
   if (a === 'cfm') { const fn = S.sheet && S.sheet.onSave; closeSheet(); if (fn) await fn(); }
   if (a === 'rsave') { const fn = S.sheet && S.sheet.onSave; const text = (document.getElementById('nt').value || '').trim(); closeSheet(); if (fn) await fn(text); }
@@ -417,6 +456,7 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
+  pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
@@ -434,13 +474,13 @@ const A = {
   },
   efail: d => {
     const id = S.v.apt;
-    noteSheet('تسجيل ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, false, (text, photos) => {
+    noteSheet('تسجيل ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, false, (text, photos, x) => {
       const sid = safeId(id + '_' + d.it + '_' + now());
       S.v.open = -1; S.v.ni = null; S._keep = true;
-      saveSnag({ id: sid, apt: id, it: d.it, text, photos, status: 'open', at: now(), src: 'eng', by: S.uid });
+      saveSnag({ id: sid, apt: id, it: d.it, text, photos, status: 'open', at: now(), src: 'eng', by: S.uid, pri: !!x.pri, due: x.due || null, remind: x.remind || null });
       S._keep = true;
       saveApt(id, c => setRes(c, d.it, 'fail'));
-    });
+    }, undefined, true);
   },
   approve: () => {
     const id = S.v.apt;
@@ -533,7 +573,7 @@ function startData() {
   const err = e => { console.error(e); };
   const mark = cache => { S.stale = cache && !navigator.onLine; };
   S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err));
-  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); }, err));
+  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err));
   if (S.role === 'eng') { S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err)); }
   else S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err, ['by', '==', S.uid]));
 }
@@ -560,4 +600,5 @@ else {
     profUnsub = D.watchProfile(user.uid, apply);
   });
 }
+setInterval(() => checkReminders(), 60000);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

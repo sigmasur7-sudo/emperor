@@ -306,7 +306,7 @@ function lockedFor(a, d) {
   if (x && x.approved) { toast('الشقة معتمدة. ألغِ الاعتماد أولاً لتعديل النتائج'); return true; }
   return false;
 }
-const LOCK_ACT = /^(eok|efail|sfix|sopen|sclose)$/;
+const LOCK_ACT = /^(eok|efail|sfix|sopen|sclose|sdel)$/;
 function myName() { return (S.me && S.me.name) || ''; }
 function uName(uid) { if (!uid) return '—'; if (uid === S.uid) return myName() || '—'; return (S.users[uid] && S.users[uid].name) || '—'; }
 function buildSnap(id, meta) {
@@ -576,7 +576,7 @@ function vPdet() {
   return header({ title: esc(IT[s.it] ? IT[s.it].ar : 'ملاحظة'), sub: esc(lbl(s.apt)) + ' · ' + esc(apLbl(s.apt)), back: 'prio' })
     + `<div class="wrap"><div class="card col" style="gap:10px"><span class="chip ${late ? 'c-bad' : 'c-wn'}" style="align-self:flex-start">${late ? 'متأخرة' : 'أولوية'} · ${st}</span><span>${esc(s.text)}</span>${thumbs(s.photos)}`
     + `<span class="mute">مسجلها: ${esc(nameOf(s.by))} · ${fDT(s.at)}</span><span class="mute">الموعد النهائي: ${s.due ? fDT(s.due) : '—'}</span>${s.remind ? `<span class="mute">التذكير: ${fDT(s.remind)}</span>` : ''}${s.closedAt ? `<span class="mute">أُغلقت: ${fDT(s.closedAt)}</span>` : ''}</div>`
-    + (acts ? `<div class="row acts" style="margin-top:12px">${acts}</div>` : '') + '</div>';
+    + ((acts || S.role === 'eng') ? `<div class="row acts" style="margin-top:12px">${acts}${S.role === 'eng' ? `<button class="btn bad" data-a="sdel" data-id="${id}">حذف الملاحظة</button>` : ''}</div>` : '') + '</div>';
 }
 function vSnags() {
   const st = S.v.st, sb = S.v.sb;
@@ -592,7 +592,7 @@ function vSnags() {
       : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`;
     return `<div class="card srow${on ? ' sopen' : ''}">
       <div class="row"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(where(s.apt))}</b><span class="mute" style="display:block;font-size:12px">${esc(IT[s.it].ar)}</span></div>${s.pri ? '<span class="chip c-bad">أولوية</span>' : ''}<span class="chip ${SC[s.status]}">${SL[s.status]}</span><button class="btn sp" data-a="sprev" data-id="${esc(s.id)}">${on ? 'إغلاق' : 'معاينة'}</button></div>
-      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(fDT(s.at || 0))}${s.pri ? '<span class="chip c-bad" style="align-self:flex-start">الموعد النهائي: ' + esc(fDT(s.due || 0)) + '</span>' : ''}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
+      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(fDT(s.at || 0))}${s.pri ? '<span class="chip c-bad" style="align-self:flex-start">الموعد النهائي: ' + esc(fDT(s.due || 0)) + '</span>' : ''}</span>${acts}${S.role === 'eng' ? `<button class="btn bad" data-a="sdel" data-id="${esc(s.id)}">حذف الملاحظة</button>` : ''}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
     </div>`;
   };
   return header({ title: 'متابعة الملاحظات', sub: 'من الملاحظة لحد الإصلاح والإغلاق', back: 'home' }) +
@@ -854,7 +854,7 @@ function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || 
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
-const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|rok|rback|role)$/;
+const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role)$/;
 const A = {
   go: d => { if (d.back && goBack()) return; go(d.n); },
   am: d => { S.authMode = d.m; render(); },
@@ -914,6 +914,17 @@ const A = {
   unapprove: () => { const id = S.v.apt; confirmSheet('إلغاء الاعتماد', 'الشقة ترجع غير معتمدة. الإلغاء يتسجل في سجل التعديلات باسمك والوقت.', 'إلغاء الاعتماد', () => { const a = S.apts[id] || {}; D.addAudit({ type: 'unapprove', apt: id, ref: a.approvalRef || '', by: S.uid, byName: (S.me && S.me.name) || '', email: S.email, at: now() }).catch(fail); saveApt(id, c => { c.approved = false; c.unapprovedAt = now(); c.unapprovedBy = S.uid; }); }); },
   sfix: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'fixed', fixedAt: now(), fixedBy: S.uid, fixedByName: myName() }); },
   sopen: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'open' }); },
+  sdel: d => { const s = S.snags[d.id]; if (!s) return; confirmSheet('حذف الملاحظة', 'الملاحظة تنحذف نهائياً. الحذف يتسجل في سجل التعديلات باسمك والوقت.', 'حذف نهائي', () => {
+    const apt = s.apt, it = s.it;
+    D.addAudit({ type: 'delete_snag', snag: s.id, apt, it, text: s.text || '', status: s.status || '', by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail);
+    const rest = { ...S.snags }; delete rest[s.id]; S.snags = rest;
+    D.deleteSnag(s.id).catch(fail);
+    const still = snagsOf(apt).some(x => x.it === it && x.status !== 'closed');
+    const cur = (S.apts[apt] || {}).res || {};
+    if (!still && cur[it] === 'fail') saveApt(apt, c => setRes(c, it, null));
+    S.v.np = null; S.v.pd = null; if (S.v.n === 'pdet') S.v.n = 'prio';
+    render(); toast('انحذفت الملاحظة');
+  }); },
   sclose: d => {
     const s = S.snags[d.id]; if (!s) return;
     saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() });

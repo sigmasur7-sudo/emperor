@@ -182,3 +182,10 @@ input,textarea{font-family:inherit}
 .act:first-child{border-top:0}
 .act b{display:block;font-size:14px}
 .adot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
+
+/* متابعة الملاحظات: عرض مختصر مع معاينة عند الطلب */
+.srow{padding:12px 14px;gap:8px}
+.srow .row{gap:8px}
+.srow .sp{padding:8px 12px;font-size:13px;border-radius:12px;flex:none}
+.srow.sopen{border-color:var(--acc)}
+.sdet{display:flex;flex-direction:column;gap:10px;border-top:1px solid #F1EEF7;padding-top:10px}

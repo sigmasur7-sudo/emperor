@@ -190,11 +190,23 @@ function vSnags() {
   const st = S.v.st, sb = S.v.sb;
   const inB = Object.values(S.snags).filter(s => IT[s.it] && (sb === 'all' || String(s.apt).startsWith(sb + '-'))).sort((a, b) => (b.at || 0) - (a.at || 0));
   const list = inB.filter(s => s.status === st);
+  const SL = { open: 'بانتظار الإصلاح', fixed: 'تنتظر فحصك', closed: 'مغلقة' };
+  const SC = { open: 'c-wn', fixed: 'c-p', closed: 'c-ok' };
+  const where = id => { const [b, f, a] = String(id).split('-'); return `البناية ${b} · الطابق ${f} · الشقة ${a}`; };
+  const row = s => {
+    const on = S.v.np === s.id;
+    const acts = s.status === 'open' ? `<button class="btn" data-a="sfix" data-id="${esc(s.id)}">تم الإصلاح · حوّلها لإعادة الفحص</button>`
+      : s.status === 'fixed' ? `<div class="row"><button class="btn ok grow" data-a="sclose" data-id="${esc(s.id)}">فحصتها · إغلاق</button><button class="btn bad" data-a="sopen" data-id="${esc(s.id)}">ما تصلّحت</button></div>`
+      : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`;
+    return `<div class="card srow${on ? ' sopen' : ''}">
+      <div class="row"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(where(s.apt))}</b><span class="mute" style="display:block;font-size:12px">${esc(IT[s.it].ar)}</span></div><span class="chip ${SC[s.status]}">${SL[s.status]}</span><button class="btn sp" data-a="sprev" data-id="${esc(s.id)}">${on ? 'إغلاق' : 'معاينة'}</button></div>
+      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(new Date(s.at || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
+    </div>`;
+  };
   return header({ title: 'متابعة الملاحظات', sub: 'من الملاحظة لحد الإصلاح والإغلاق', back: 'home' }) +
   `<div class="wrap"><div class="seg">${[['all', 'الكل'], ...B.map(x => [x, x])].map(([k, l]) => `<button class="${sb === k ? 'on' : ''}" data-a="sb" data-b="${k}">${l}</button>`).join('')}</div>
   <div class="tiles">${[['open', 'بانتظار الإصلاح', 'var(--wn)'], ['fixed', 'تنتظر فحصك', 'var(--acc)'], ['closed', 'مغلقة', 'var(--ok)']].map(([k, l, c]) => `<button class="tile ${st === k ? 'sel' : ''}" data-a="snagtab" data-st="${k}"><b style="color:${c}">${inB.filter(s => s.status === k).length}</b><span>${l}</span></button>`).join('')}</div>
-  ${list.length ? list.map(s => `<div class="card snagc" data-a="apt" data-id="${esc(s.apt)}"><div class="row"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button><b class="grow" style="font-size:13px">${esc(IT[s.it].ar)}</b><span class="mute">${ago(s.at)}</span></div><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:11px">${s.src === 'fore' ? 'من الفورمن: ' + esc(nameOf(s.by)) : 'سجلها المهندس'}</span>
-   ${s.status === 'open' ? `<button class="btn" data-a="sfix" data-id="${esc(s.id)}">تم الإصلاح · حوّلها لإعادة الفحص</button>` : s.status === 'fixed' ? `<div class="row"><button class="btn ok grow" data-a="sclose" data-id="${esc(s.id)}">فحصتها · إغلاق</button><button class="btn bad" data-a="sopen" data-id="${esc(s.id)}">ما تصلّحت</button></div>` : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`}</div>`).join('') : `<div class="empty">ماكو ملاحظات بهذي الحالة</div>`}</div>`;
+  ${list.length ? list.map(row).join('') : `<div class="empty">ماكو ملاحظات بهذي الحالة</div>`}</div>`;
 }
 
 function groupSubs(list) {
@@ -396,6 +408,7 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
+  sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
   rt: d => { S.v.rt = d.t; go('review', true); },

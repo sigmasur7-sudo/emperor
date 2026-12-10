@@ -296,7 +296,7 @@ function aptReqs(id) {
 function apFoot(id, inf, can, reqs) {
   if (inf.approved) return `<div class="foot apfoot"><div class="row"><button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn" data-a="pdf" data-type="SUMMARY">تقرير مختصر</button><button class="btn" data-a="pdf" data-type="DETAILED">تقرير تفصيلي</button></div><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button></div>`;
   if (can) return `<div class="foot apfoot"><button class="btn pri grow" data-a="approve">اعتماد الاستلام النهائي</button></div>`;
-  return `<div class="foot apfoot"><div class="reqs"><b>لا يمكن الاعتماد بعد. المتبقي:</b><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul></div></div>`;
+  return `<div class="reqs"><b>لا يمكن الاعتماد بعد. المتبقي:</b><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul></div>`;
 }
 const refOf = id => 'EH-' + apLbl(id).replace(/-/g, '') + '-' + Date.now().toString(36).toUpperCase();
 function lockedFor(a, d) {
@@ -427,7 +427,7 @@ function vApt() {
   }).join('');
   const reqs = inf.approved ? [] : aptReqs(id), can = reqs.length === 0;
   return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div>
-  <div class="bwrap" style="padding-bottom:190px">${staleNote()}
+  <div class="bwrap" style="padding-bottom:${can || inf.approved ? 190 : 24}px">${staleNote()}
     ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
     <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>تقدم فحص الشقة</b><span>${inf.done} / ${TOTAL} بند</span></div></div>
     <div class="bstats">
@@ -437,8 +437,9 @@ function vApt() {
     </div>
     <div class="h2"><h2>أقسام الشقة (${SECS.length})</h2></div>
     <div class="sclist">${cards}</div>
+    ${!can && !inf.approved ? apFoot(id, inf, can, reqs) : ''}
   </div>
-  ${apFoot(id, inf, can, reqs)}`;
+  ${can || inf.approved ? apFoot(id, inf, can, reqs) : ''}`;
 }
 function vSec() {
   const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;

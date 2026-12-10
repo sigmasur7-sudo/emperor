@@ -279,7 +279,6 @@ function openSheet(html) {
   sheet.innerHTML = `<div class="scrim" data-a="close"></div><div class="sh" role="dialog" aria-modal="true">${html}</div>`;
   sheet.classList.add('show');
   hydrate(sheet);
-  const t = sheet.querySelector('textarea'); if (t) setTimeout(() => t.focus(), 50);
 }
 function closeSheet() { sheet.classList.remove('show'); sheet.innerHTML = ''; S.sheet = null; }
 function noteSheet(title, sub, needPhoto, onSave, initial) {
@@ -287,7 +286,7 @@ function noteSheet(title, sub, needPhoto, onSave, initial) {
   openSheet(`<h3>${title}</h3><span class="mute">${sub}</span><label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
   <span class="mute">الصور${needPhoto ? ' (لازم صورة وحدة على الأقل)' : ''}</span><div class="thumbs" id="ph"></div>
   <div class="row"><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label><label class="upl">${ic.list}المعرض<input type="file" accept="image/*" multiple data-up="1"></label></div>
-  <div class="row"><button class="btn pri grow" data-a="ssave">حفظ</button><button class="btn" data-a="close">إلغاء</button></div>`);
+  <div class="row acts"><button class="btn pri grow" data-a="ssave">حفظ</button><button class="btn" data-a="close">إلغاء</button></div>`);
 }
 function drawPh() { const el = document.getElementById('ph'); if (!el || !S.sheet) return; el.innerHTML = S.sheet.photos.map(x => `<img src="${S.photos[x]}" alt="صورة مرفوعة">`).join('') + (S.sheet.uploading ? `<span class="mute">جاري التجهيز (${S.sheet.uploading})…</span>` : ''); }
 async function toDataUrl(file, max, q) {

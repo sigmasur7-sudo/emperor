@@ -117,7 +117,7 @@ input,textarea{font-family:inherit}
 #sheet{display:none}
 #sheet.show{display:block}
 .scrim{position:fixed;inset:0;background:rgba(30,27,38,.45);z-index:45}
-.sh{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:430px;background:var(--card);border-radius:28px 28px 0 0;padding:20px;max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px;z-index:50}
+.sh{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:430px;background:var(--card);border-radius:28px 28px 0 0;padding:20px;max-height:88vh;max-height:88dvh;overflow:auto;display:flex;flex-direction:column;gap:12px;z-index:50}
 .sh h3{margin:0;font-size:18px}
 .sh textarea{width:100%;min-height:100px;border-radius:14px;border:1px solid var(--pendbd);padding:12px;font-size:15px;resize:vertical;background:#fff;color:var(--ink);line-height:1.7}
 .sigbox{background:#fff;border:1.5px dashed #CFC3E8;border-radius:20px;height:170px;overflow:hidden}
@@ -138,3 +138,4 @@ input,textarea{font-family:inherit}
 .fld input{height:48px;border-radius:14px;border:1px solid var(--pendbd);padding:0 14px;font-size:15px;background:#fff;color:var(--ink)}
 .err{color:var(--bad);font-size:13px;min-height:18px}
 .boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.sh .acts{position:sticky;bottom:-20px;background:var(--card);margin:0 -20px -20px;padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:2}

@@ -69,20 +69,22 @@ function aptInfo(id) {
   for (const x of ITEMS) { const v = res[x.id]; if (v) done++; if (v === 'fail') failN++; }
   const open = snagsOf(id).filter(s => s.status !== 'closed').length;
   const its = snagsOf(id), openN = its.filter(s => s.status === 'open').length, fixedN = its.filter(s => s.status === 'fixed').length;
-  const status = a.approved ? 'done' : (openN > 0 || (failN > 0 && fixedN === 0)) ? 'snag' : 'pend';
+  // جاهزة للاعتماد: كل الفقرات مفحوصة وكل الملاحظات مغلقة بعد إعادة الفحص. الاعتماد النهائي يصير فقط بعد التوقيع
+  const ready = !a.approved && done === ITEMS.length && open === 0;
+  const status = a.approved ? 'done' : ready ? 'ready' : (openN > 0 || (failN > 0 && fixedN === 0)) ? 'snag' : 'pend';
   return { done, failN, open, res, approved: !!a.approved, sig: a.sig || '', status };
 }
 function bInfo(b) {
-  let done = 0, snag = 0, pend = 0;
-  for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) { const s = aptInfo(b + '-' + f + '-' + a).status; if (s === 'done') done++; else if (s === 'snag') snag++; else pend++; }
-  return { done, snag, pend };
+  let done = 0, snag = 0, pend = 0, ready = 0;
+  for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) { const s = aptInfo(b + '-' + f + '-' + a).status; if (s === 'done') done++; else if (s === 'ready') ready++; else if (s === 'snag') snag++; else pend++; }
+  return { done, snag, pend, ready };
 }
 const allSubs = () => Object.values(S.subs);
 const newSubs = () => allSubs().filter(s => !s.rv);
 const mySubs = () => allSubs().filter(s => s.by === S.uid);
 const nameOf = uid => (S.users[uid] && S.users[uid].name) || (uid === S.uid && S.me && S.me.name) || 'الفورمن';
 const pendingUsers = () => Object.values(S.users).filter(u => u.role === 'pending' && !D.isEngEmail(u.email));
-const ST = { done: ['مكتملة', 'c-ok'], snag: ['بانتظار الإصلاح', 'c-wn'], pend: ['بانتظار الفحص', 'c-pend'] };
+const ST = { done: ['مكتملة', 'c-ok'], ready: ['جاهزة للاعتماد', 'c-ready'], snag: ['بانتظار الإصلاح', 'c-wn'], pend: ['بانتظار الفحص', 'c-pend'] };
 const ring = (p, size, track, color, txt, txtColor) => {
   const c = 263.9, d = (Math.min(100, p) / 100 * c).toFixed(1);
   return `<div class="ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 100 100" width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="50" cy="50" r="42" fill="none" stroke="${track}" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${d} ${c}"/></svg><span style="font-size:${Math.round(size * 0.2)}px;color:${txtColor}">${txt}</span></div>`;
@@ -163,8 +165,8 @@ function vBlds() {
   `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
 }
 function vHome() {
-  const t = { done: 0, snag: 0, pend: 0 };
-  B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; });
+  const t = { done: 0, snag: 0, pend: 0, ready: 0 };
+  B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; t.ready += i.ready; });
   const all = FL * AP * B.length, pct = Math.round(t.done / all * 100);
   const sn = Object.values(S.snags).filter(s => IT[s.it]);
   const so = sn.filter(s => s.status === 'open').length, sf = sn.filter(s => s.status === 'fixed').length, sc = sn.filter(s => s.status === 'closed').length;
@@ -228,9 +230,9 @@ function vBldg() {
     bld: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>'),
     back: sv(20, '<path d="M15 18l-6-6 6-6"/>')
   };
-  const defs = [['done', 'مكتملة', i.done, 'c-done', I.check], ['snag', 'بانتظار الإصلاح', i.snag, 'c-snag', I.wrench], ['pend', 'بانتظار الفحص', i.pend, 'c-pend', I.search]];
+  const defs = [['done', 'مكتملة', i.done, 'c-done', I.check], ['ready', 'جاهزة للاعتماد', i.ready, 'c-ready', I.check], ['snag', 'بانتظار الإصلاح', i.snag, 'c-snag', I.wrench], ['pend', 'بانتظار الفحص', i.pend, 'c-pend', I.search]];
   const stats = defs.map(([k, l, n, c, ico]) => `<button class="bst s-${k}${f === k ? ' sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><span class="bst-top"><b>${n}</b><span class="bst-ico">${ico}</span></span><span>${l}</span></button>`).join('');
-  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
+  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['ready', 'جاهزة للاعتماد'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
   let floors = '';
   for (let fl = FL - 1; fl >= 0; fl--) {
     let cells = '', dn = 0;
@@ -245,7 +247,7 @@ function vBldg() {
   return `<div class="bld-stick"><div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div><div class="pills">${pills}</div></div>
   <div class="bwrap bld-wrap">${staleNote()}
     <div class="bstats">${stats}</div>
-    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
+    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-ready"></i>جاهزة للاعتماد</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
     ${floors}
   </div>`;
 }

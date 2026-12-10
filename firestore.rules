@@ -1,9 +1,9 @@
 rules_version = '2';
-// قواعد الحماية: غيّر ENGINEER_EMAIL لإيميل المهندس (بأحرف صغيرة) قبل النشر
+// قواعد الحماية: الإيميلات هنا لازم تطابق ENGINEER_EMAILS بملف config.js (بأحرف صغيرة)
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
-    function isEng() { return signed() && request.auth.token.email == 'sigmasur7@gmail.com'; }
+    function isEng() { return signed() && request.auth.token.email in ['sigmasur7@gmail.com']; }
     function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function isFore() { return signed() && exists(userDoc()) && get(userDoc()).data.role == 'fore'; }
     function member() { return isEng() || isFore(); }

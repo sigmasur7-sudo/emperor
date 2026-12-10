@@ -1,7 +1,7 @@
 // ===== إعدادات EMPEROR =====
 // 1) الصق هنا إعدادات Firebase من: Project settings → Your apps → Web app → SDK setup and configuration
-// 2) اكتب إيميل المهندس (بأحرف صغيرة). هذا الإيميل الوحيد اللي ياخذ صلاحيات المهندس.
-//    ولازم يكون نفس الإيميل المكتوب بملف firestore.rules
+// 2) اكتب إيميل المهندس (بأحرف صغيرة). كل إيميل بهذه القائمة ياخذ صلاحيات المهندس/الأدمن.
+//    ولازم تكون نفس الإيميلات المكتوبة بملف firestore.rules
 
 export const firebaseConfig = {
   apiKey: "AIzaSyCWO_I-7fUpypKWahxWwbTfZGlvMPbgHUY",
@@ -12,4 +12,4 @@ export const firebaseConfig = {
   appId: "1:271870279904:web:2e6186807e53e03fb55085"
 };
 
-export const ENGINEER_EMAIL = "sigmasur7@gmail.com";
+export const ENGINEER_EMAILS = ["sigmasur7@gmail.com"];

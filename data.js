@@ -2,9 +2,9 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, addDoc, getDoc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig, ENGINEER_EMAIL } from './config.js';
+import { firebaseConfig, ENGINEER_EMAILS } from './config.js';
 
-export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAIL);
+export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAILS.length);
 let app, auth, db;
 if (configured) {
   app = initializeApp(firebaseConfig);
@@ -16,8 +16,8 @@ if (configured) {
   }
 }
 
-export const engEmail = String(ENGINEER_EMAIL || '').trim().toLowerCase();
-export const isEngEmail = (email) => !!email && String(email).trim().toLowerCase() === engEmail;
+export const engEmails = ENGINEER_EMAILS.map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
+export const isEngEmail = (email) => !!email && engEmails.includes(String(email).trim().toLowerCase());
 
 export function watchAuth(cb) { return onAuthStateChanged(auth, cb); }
 export const login = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);

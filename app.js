@@ -95,10 +95,10 @@ function nav() {
   const n = S.v.n;
   if (S.role === 'fore') {
     const back = mySubs().filter(s => (s.rv || {}).status === 'back').length;
-    return `<nav class="nav"><button class="${n === 'fhome' ? 'on' : ''}" data-a="go" data-n="fhome">${ic.list}مهامي</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'fsubs' ? 'on' : ''}" data-a="go" data-n="fsubs">${back ? `<span class="badge">${back}</span>` : ''}${ic.cam}إرسالاتي</button></nav>`;
+    return `<nav class="nav"><button class="${n === 'fhome' ? 'on' : ''}" data-a="go" data-n="fhome">${ic.list}مهامي</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' || n === 'sec' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'fsubs' ? 'on' : ''}" data-a="go" data-n="fsubs">${back ? `<span class="badge">${back}</span>` : ''}${ic.cam}إرسالاتي</button></nav>`;
   }
   const nn = newSubs().length;
-  return `<nav class="nav"><button class="${n === 'home' ? 'on' : ''}" data-a="go" data-n="home">${ic.home}الرئيسية</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'snags' ? 'on' : ''}" data-a="go" data-n="snags">${ic.wrench}الملاحظات</button><button class="${n === 'review' ? 'on' : ''}" data-a="go" data-n="review">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.inbox}الفورمن</button></nav>`;
+  return `<nav class="nav"><button class="${n === 'home' ? 'on' : ''}" data-a="go" data-n="home">${ic.home}الرئيسية</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' || n === 'sec' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'snags' ? 'on' : ''}" data-a="go" data-n="snags">${ic.wrench}الملاحظات</button><button class="${n === 'review' ? 'on' : ''}" data-a="go" data-n="review">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.inbox}الفورمن</button></nav>`;
 }
 const staleNote = () => S.stale ? `<div class="note c-wn">تشتغل بدون إنترنت. التغييرات تنحفظ بالموبايل وتنرسل أول ما يرجع الاتصال.</div>` : '';
 
@@ -256,25 +256,68 @@ function hydrate(root) {
   });
 }
 
+function apLbl(id) { const [b, f, a] = String(id).split('-'); return b + '-' + f + String(a || '').padStart(2, '0'); }
+const SEC_P = [
+  '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  '<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z"/>',
+  '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M8 6h.01M12 6h.01"/>',
+  '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6h.01"/>',
+  '<path d="M3 18V7M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="1.5"/>',
+  '<path d="M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-3zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2"/>'
+];
+const SEC_KIND = [0, 1, 2, 3, 4, 4, 4, 5, 5, 5];
+const secIco = (si, size = 20) => sv(size, SEC_P[SEC_KIND[si]]);
+const apArt = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
+const chevL = sv(20, '<path d="M15 18l-6-6 6-6"/>');
 function vApt() {
-  const id = S.v.apt, inf = aptInfo(id), ro = S.role !== 'eng', sn = snagsOf(id).filter(s => s.status !== 'closed');
+  const id = S.v.apt, inf = aptInfo(id);
+  const sn = snagsOf(id).filter(s => s.status !== 'closed');
   const pend = newSubs().filter(s => s.apt === id).length;
-  const secs = SECS.map((sec, si) => {
-    const open = S.v.open === si, dn = sec.items.filter(x => inf.res[x.id]).length, full = dn === sec.items.length;
-    const secNotes = sn.filter(s => sec.items.some(x => x.id === s.it)).length;
-    const rows = open ? sec.items.map(x => {
-      const v = inf.res[x.id], its = sn.filter(s => s.it === x.id), shown = S.v.ni === x.id && its.length > 0;
-      const tap = its.length ? `data-a="ni" data-it="${x.id}" role="button"` : '';
-      return `<div class="it"><div class="row"><div class="t grow itn" ${tap} style="cursor:${its.length ? 'pointer' : 'default'}"><span>${x.ar} <span class="mute">${x.en}</span></span>${its.length ? ` <span class="chip c-wn">${its.length} ملاحظة ${shown ? '▴' : '▾'}</span>` : ''}</div>${ro ? `<span class="chip ${v === 'ok' ? 'c-ok' : v === 'fail' ? 'c-wn' : 'c-pend'}">${v === 'ok' ? 'مطابق' : v === 'fail' ? 'ملاحظة' : 'لم يُفحص'}</span>` : `<button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button>`}</div>
-      ${shown ? its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('') : ''}</div>`;
-    }).join('') : '';
-    return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow"><b class="sn">${si + 1}</b> <b>${sec.ar}</b></span>${secNotes ? `<span class="chip c-wn">${secNotes} ملاحظة</span>` : ''}<span class="chip ${full ? 'c-ok' : 'c-pend'}">${dn} / ${sec.items.length}</span><span class="arr">${ic.chev}</span></button>${rows}</div>`;
+  const okN = Object.values(inf.res).filter(v => v === 'ok').length;
+  const left = TOTAL - inf.done, pct = Math.round(inf.done / TOTAL * 100);
+  const [b, f] = String(id).split('-');
+  const cards = SECS.map((sec, si) => {
+    const dn = sec.items.filter(x => inf.res[x.id]).length, n = sec.items.length, ok = sec.items.filter(x => inf.res[x.id] === 'ok').length;
+    const secSn = sn.filter(s => sec.items.some(x => x.id === s.it)).length;
+    const st = secSn ? ['ملاحظة', 'c-wn'] : ok === n ? ['مكتمل', 'c-ok'] : dn ? ['قيد الفحص', 'c-p'] : ['لم يبدأ', 'c-pend'];
+    const sp = Math.round(dn / n * 100), bc = st[1] === 'c-ok' ? 'var(--ok)' : st[1] === 'c-wn' ? 'var(--wn)' : 'var(--acc)';
+    return `<button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>`;
   }).join('');
   const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
-  return header({ title: `الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`,
-    extra: `<div class="prog"><div class="row" style="justify-content:space-between"><span class="mute">بنود الفحص</span><b>${inf.done} / ${TOTAL} · ملاحظات مفتوحة ${inf.open}</b></div><div class="bar"><i style="width:${inf.done / TOTAL * 100}%;background:var(--acc)"></i></div></div>` }) +
-  `<div class="wrap" style="padding-bottom:${ro ? 16 : 250}px">${staleNote()}${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}${secs}</div>
-  ${ro ? '' : `<div class="foot"><div class="row">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div><span class="mute" style="text-align:center;font-size:11px">${inf.approved ? 'الشقة مكتملة' : can ? 'كل البنود مطابقة، تكدر تعتمد بعد التوقيع' : 'الاعتماد يتفعّل بعد فحص كل البنود وإغلاق الملاحظات'}</span></div>`}`;
+  return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div>
+  <div class="bwrap" style="padding-bottom:190px">${staleNote()}
+    ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
+    <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>تقدم فحص الشقة</b><span>${inf.done} / ${TOTAL} بند</span></div></div>
+    <div class="bstats">
+      <div class="bst s-done"><span class="bst-top"><b>${okN}</b><span class="bst-ico">${sv(18, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>')}</span></span><span>مكتمل</span></div>
+      <div class="bst s-snag"><span class="bst-top"><b>${sn.length}</b><span class="bst-ico">${sv(18, '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>')}</span></span><span>ملاحظات</span></div>
+      <div class="bst s-pend"><span class="bst-top"><b>${left}</b><span class="bst-ico">${sv(18, '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>')}</span></span><span>بانتظار الفحص</span></div>
+    </div>
+    <div class="h2"><h2>أقسام الشقة (${SECS.length})</h2></div>
+    <div class="sclist">${cards}</div>
+  </div>
+  <div class="foot apfoot">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div>`;
+}
+function vSec() {
+  const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;
+  const sn = snagsOf(id).filter(s => s.status !== 'closed');
+  const dn = sec.items.filter(x => inf.res[x.id]).length, pct = Math.round(dn / sec.items.length * 100);
+  const [b, f] = String(id).split('-');
+  const rows = sec.items.map((x, k) => {
+    const v = inf.res[x.id], its = sn.filter(s => s.it === x.id);
+    return `<div class="ic${v === 'ok' ? ' is-ok' : v === 'fail' ? ' is-fail' : ''}">
+      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>
+        <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
+      ${its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('')}
+      <div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">${ic.list}إضافة ملاحظة</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">${ic.cam}إضافة صورة</button></div>
+    </div>`;
+  }).join('');
+  return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${secIco(si, 22)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>الشقة ${apLbl(id)} · البناية ${b}</span></div><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button></div></div>
+  <div class="bwrap" style="padding-bottom:190px">${staleNote()}
+    <div class="secprog"><div class="row" style="justify-content:space-between"><b>${dn} / ${sec.items.length}</b><span class="mute">بند مفحوص</span></div><div class="secprog-bar"><span class="bar"><i style="width:${pct}%;background:var(--ok)"></i></span><b>${pct}%</b></div></div>
+    ${rows}
+  </div>
+  <div class="secnav"><button class="btn" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>${chevL}القسم السابق</button><span class="secdots">${si + 1} من ${n}</span><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>القسم التالي${sv(18, '<path d="M9 18l6-6-6-6"/>')}</button></div>`;
 }
 
 function vSnags() {
@@ -387,7 +430,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
   const y = window.scrollY;
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + nav();
   if (S._keep) window.scrollTo(0, y);
@@ -461,6 +504,12 @@ sheet.addEventListener('click', async e => {
     const pf = document.getElementById('pfields'); if (pf) pf.style.display = S.sheet.pri ? 'flex' : 'none';
     return;
   }
+  if (a === 'psave') {
+    const s = S.sheet; if (!s) return;
+    if (s.uploading) { toast('انتظر حتى تكمل الصور'); return; }
+    if (!s.photos.length) { toast('اختر صورة أولاً'); return; }
+    const fn = s.onSave; closeSheet(); await fn(s.photos.slice()); return;
+  }
   if (a === 'close') return closeSheet();
   if (a === 'logout') { closeSheet(); return D.logout(); }
   if (a === 'ssave') {
@@ -520,6 +569,24 @@ const A = {
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
+  sec: d => { S.v.sec = +d.si; go('sec'); },
+  secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec'); },
+  ephoto: d => {
+    const id = S.v.apt, it = d.it;
+    const open = snagsOf(id).filter(s => s.it === it && s.status !== 'closed');
+    const target = open.length ? open[open.length - 1] : null;
+    S.sheet = { photos: [], uploading: 0, needPhoto: false, pri: false, onSave: photos => {
+      if (target) { const cur = S.snags[target.id]; if (cur) saveSnag({ ...cur, photos: [...(cur.photos || []), ...photos] }); }
+      else {
+        const sid = safeId(id + '_' + it + '_' + now());
+        S.v.open = -1; S.v.ni = null; S._keep = true;
+        saveSnag({ id: sid, apt: id, it, text: 'صورة مرفقة بالبند', photos, status: 'open', at: now(), src: 'eng', by: S.uid, pri: false, due: null, remind: null });
+        saveApt(id, c => setRes(c, it, 'fail'));
+      }
+      toast('انحفظت الصورة');
+    } };
+    openSheet(`<h3>إضافة صورة</h3><span class="mute">${esc(IT[it] ? IT[it].ar : '')}${target ? ' · تنرفق بالملاحظة المفتوحة' : ' · ما فيه ملاحظة مفتوحة، راح تنسجل ملاحظة جديدة'}</span><div class="thumbs" id="ph"></div><div class="row"><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label><label class="upl">${ic.list}المعرض<input type="file" accept="image/*" multiple data-up="1"></label></div><div class="row acts"><button class="btn pri grow" data-a="psave">حفظ الصور</button><button class="btn" data-a="close">إلغاء</button></div>`);
+  },
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },

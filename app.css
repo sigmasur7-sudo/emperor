@@ -10,7 +10,7 @@ input,textarea{font-family:inherit}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mute{color:var(--mute);font-size:12px}
 .lat{direction:ltr;unicode-bidi:isolate;display:inline-block}
-.wrap{padding:14px 16px 0;display:flex;flex-direction:column;gap:12px}
+.wrap{padding:14px 16px 120px;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
 .toast{position:fixed;top:14px;left:16px;right:16px;max-width:398px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:12px;text-align:center;font-size:14px;z-index:99}

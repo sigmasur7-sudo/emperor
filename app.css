@@ -66,7 +66,7 @@ input,textarea{font-family:inherit}
 .c-ok{background:var(--okbg);color:var(--ok)}
 .c-wn{background:var(--wnbg);color:var(--wn)}
 .c-bad{background:var(--badbg);color:var(--bad)}
-.c-pend{background:var(--pendbg);color:var(--pend)}
+.c-pend{background:#DCEBF7;color:#23527A}
 .c-ready{background:#E2D4F5;color:var(--acc)}
 .c-p{background:var(--p2);color:var(--acc)}
 .lock{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);background:var(--pendbg);border-radius:999px;padding:5px 10px;white-space:nowrap}
@@ -95,7 +95,7 @@ input,textarea{font-family:inherit}
 .cell{height:50px;border-radius:14px;border:0;font-size:17px;font-weight:700;cursor:pointer;padding:0}
 .cell.s-done{background:var(--okbg);color:var(--ok)}
 .cell.s-snag{background:var(--wnbg);color:var(--wn)}
-.cell.s-pend{background:var(--pendbg);color:var(--pend)}
+.cell.s-pend{background:#DCEBF7;color:#23527A}
 .cell.dim{opacity:.22}
 
 /* الأقسام والبنود */
@@ -165,13 +165,13 @@ input,textarea{font-family:inherit}
 .cell{height:60px;font-size:22px;font-weight:800;border:1.5px solid transparent}
 .cell.s-done{background:#DDF3E7;color:#1F7A4D;border-color:#BFE6D2}
 .cell.s-snag{background:#FFEDC7;color:#8A4204;border-color:#F5DDA8}
-.cell.s-pend{background:#E7E4EE;color:#4F4A5C;border-color:#D2CEDD}
+.cell.s-pend{background:#DCEBF7;color:#23527A;border-color:#BCD7EE}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink);padding:0 4px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
 .d-done{background:#1F7A4D}
 .d-snag{background:#E0A23A}
-.d-pend{background:#8F8AA0}
+.d-pend{background:#4F86B8}
 .d-ready{background:#9B7FD1}
 .tile{cursor:pointer;font:inherit;text-align:right}
 
@@ -196,8 +196,8 @@ input,textarea{font-family:inherit}
 .tiles.two{grid-template-columns:1fr 1fr}
 .tile.s-done,.tile.s-ok{background:#DDF3E7;border-color:#BFE6D2}
 .tile.s-done b,.tile.s-ok b{color:#1F7A4D}
-.tile.s-pend{background:#E7E4EE;border-color:#D2CEDD}
-.tile.s-pend b{color:#4F4A5C}
+.tile.s-pend{background:#DCEBF7;border-color:#BCD7EE}
+.tile.s-pend b{color:#23527A}
 .tile.s-snag{background:#FFEDC7;border-color:#F5DDA8}
 .tile.s-snag b{color:#8A4204}
 .tile.s-fix{background:#EEE8F8;border-color:#CFC3E8}
@@ -355,7 +355,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .bst.sel{outline:2px solid currentColor;outline-offset:2px}
 .bst.s-done{background:#DDF3E7;color:#1F7A4D}
 .bst.s-snag{background:#FFEDC7;color:#8A4204}
-.bst.s-pend{background:#ECE9F4;color:var(--acc)}
+.bst.s-pend{background:#DCEBF7;color:#23527A}
 .bst.s-ready{background:#E2D4F5;color:var(--acc)}
 .bwrap .pills{padding-bottom:0}
 .bwrap .pills button{height:34px;font-size:12px;padding:0 12px}
@@ -371,7 +371,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .bcell{height:50px;border-radius:14px;border:1.5px solid transparent;font:inherit;font-size:20px;font-weight:800;cursor:pointer;padding:0;min-width:0}
 .bcell.s-done{background:#DDF3E7;color:#1F7A4D;border-color:#BFE6D2}
 .bcell.s-snag{background:#FFEDC7;color:#8A4204;border-color:#F5DDA8}
-.bcell.s-pend{background:#ECE9F4;color:var(--acc);border-color:#D9D3EA}
+.bcell.s-pend{background:#DCEBF7;color:#23527A;border-color:#BCD7EE}
 .bcell.s-ready{background:#E2D4F5;color:var(--acc);border-color:#CFBBEF}
 .bcell.dim{opacity:.25}
 

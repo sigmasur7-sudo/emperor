@@ -33,6 +33,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const lbl = id => { const m = /^(C\d)-(\d+)-(\d)$/.exec(id || ''); return m ? m[1] + ' · ط' + m[2] + ' · شقة ' + m[3] : String(id || ''); };
 const safeId = s => String(s).replace(/[^A-Za-z0-9_\-]/g, '_').slice(0, 150);
 const now = () => Date.now();
+const fDate = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const fTime = t => new Date(t).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+const fDT = t => fDate(t) + ' · ' + fTime(t);
 const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ic = {
   back: sv(20, '<path d="M9 18l6-6-6-6"/>'), chev: sv(18, '<path d="M15 18l-6-6 6-6"/>'),
@@ -51,7 +54,7 @@ const S = { role: null, uid: null, email: '', me: null, apts: {}, snags: {}, sub
   v: { n: 'home', b: 'C4', apt: null, open: 0, filter: 'all', st: 'open', sb: 'all', rt: 'new' }, draft: {}, sheet: null, busy: false, authMode: 'login' };
 const app = document.getElementById('app'), sheet = document.getElementById('sheet');
 const logo = '<img src="icons/mark.png" alt="شعار Emperor Hills" width="30" height="46">';
-function ago(t) { if (!t) return ''; const m = Math.floor((now() - t) / 60000); if (m < 1) return 'الآن'; if (m < 60) return 'قبل ' + m + ' دقيقة'; const h = Math.floor(m / 60); if (h < 24) return 'قبل ' + h + ' ساعة'; return 'قبل ' + Math.floor(h / 24) + ' يوم'; }
+function ago(t) { if (!t) return ''; const m = Math.floor((now() - t) / 60000); if (m < 1) return 'Just now'; if (m < 60) return m + ' min ago'; const h = Math.floor(m / 60); if (h < 24) return h + ' h ago'; return Math.floor(h / 24) + ' d ago'; }
 function toast(msg) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 function fail(e) { console.error(e); const c = e && e.code; toast(c === 'permission-denied' ? 'ما عندك صلاحية لهذا العمل' : c === 'resource-exhausted' ? 'وصلتوا حد الاستخدام اليومي المجاني، جرب باچر' : 'ما انحفظ، تأكد من الإنترنت'); }
@@ -106,12 +109,26 @@ function prioList(sn) {
   const L = sn.filter(s => s.pri && s.status !== 'closed').sort((a, b) => { const x = info(a), y = info(b); return (y.late - x.late) || ((a.due || 0) - (b.due || 0)); });
   if (!L.length) return '<div class="pr-empty"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><b>ماكو ملاحظات أولوية حالياً</b><span>كل شي تحت السيطرة</span></div>';
   const ST = { open: 'بانتظار الإصلاح', fixed: 'تنتظر فحصك' };
-  const clock = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  const sv = p => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const I = {
+    wrench: sv('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+    bld: sv('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>'),
+    floor: sv('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
+    door: sv('<path d="M6 3h10a1 1 0 0 1 1 1v16H5V4a1 1 0 0 1 1-1z"/><path d="M14 12v.01"/>'),
+    cal: sv('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>'),
+    clock: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    alert: sv('<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>')
+  };
   return '<div class="pl">' + L.map(s => {
     const { late, soon } = info(s);
-    const badge = late ? '<span class="pr-badge late">متأخرة</span>' : soon ? '<span class="pr-badge soon">قريبة الاستحقاق</span>' : '<span class="pr-badge ok">مجدولة</span>';
+    const tone = late ? 'late' : soon ? 'soon' : 'ok';
+    const label = late ? 'متأخرة' : soon ? 'قريبة الاستحقاق' : 'مجدولة';
     const [b, f, a] = String(s.apt).split('-');
-    return `<button class="pr" data-a="pview" data-id="${esc(s.id)}"><span class="pr-top">${badge}<span class="pr-st">${ST[s.status] || ''}</span></span><span class="pr-title">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span class="pr-loc">البناية ${esc(b)} – الطابق ${esc(f)} – الشقة ${esc(a)}</span><span class="pr-due">${clock}<span>${esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}</span></span></button>`;
+    return `<button class="pc ${tone}" data-a="pview" data-id="${esc(s.id)}">
+      <span class="pc-row1"><span class="pc-ico">${I.wrench}</span><span class="pc-title">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span class="pc-badge ${tone}">${late ? I.alert : ''}${label}</span></span>
+      <span class="pc-chips"><span class="pc-chip">${I.bld}${esc(b)}</span><span class="pc-chip">${I.floor}Floor ${esc(f)}</span><span class="pc-chip">${I.door}Apt. ${esc(a)}</span></span>
+      <span class="pc-foot"><span class="pc-dt">${I.cal}${esc(fDate(s.due || 0))}</span><span class="pc-sep"></span><span class="pc-dt${late ? ' late' : ''}">${I.clock}${esc(fTime(s.due || 0))}</span></span>
+    </button>`;
   }).join('') + '</div>';
 }
 function checkReminders() {
@@ -242,7 +259,7 @@ function vSnags() {
       : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`;
     return `<div class="card srow${on ? ' sopen' : ''}">
       <div class="row"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(where(s.apt))}</b><span class="mute" style="display:block;font-size:12px">${esc(IT[s.it].ar)}</span></div>${s.pri ? '<span class="chip c-bad">أولوية</span>' : ''}<span class="chip ${SC[s.status]}">${SL[s.status]}</span><button class="btn sp" data-a="sprev" data-id="${esc(s.id)}">${on ? 'إغلاق' : 'معاينة'}</button></div>
-      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(new Date(s.at || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' }))}${s.pri ? '<span class="chip c-bad" style="align-self:flex-start">الموعد النهائي: ' + esc(new Date(s.due || 0).toLocaleString('ar-IQ', { dateStyle: 'medium', timeStyle: 'short' })) + '</span>' : ''}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
+      ${on ? `<div class="sdet"><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:12px">سجّلها: ${esc(s.src === 'fore' ? 'الفورمن ' + nameOf(s.by) : nameOf(s.by))} · ${esc(fDT(s.at || 0))}${s.pri ? '<span class="chip c-bad" style="align-self:flex-start">الموعد النهائي: ' + esc(fDT(s.due || 0)) + '</span>' : ''}</span>${acts}<button class="lnk" data-a="apt" data-id="${esc(s.apt)}">فتح الشقة</button></div>` : ''}
     </div>`;
   };
   return header({ title: 'متابعة الملاحظات', sub: 'من الملاحظة لحد الإصلاح والإغلاق', back: 'home' }) +

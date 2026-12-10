@@ -232,3 +232,25 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .pr-empty svg{color:var(--ok)}
 .pr-empty b{color:var(--ink);font-size:14px;margin-top:4px}
 .pr-empty span{font-size:12px}
+
+/* بطاقة ملاحظة الأولوية */
+.pl{display:flex;flex-direction:column;gap:10px}
+.pc{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-left-width:4px;border-radius:18px;padding:12px 14px;cursor:pointer;font:inherit;text-align:right;width:100%}
+.pc.late{border-left-color:#B42318}
+.pc.soon{border-left-color:#E0A23A}
+.pc.ok{border-left-color:var(--acc)}
+.pc-row1{display:flex;align-items:center;gap:10px}
+.pc-ico{width:34px;height:34px;border-radius:12px;background:var(--p2);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
+.pc.late .pc-ico{background:#FDECEA;color:#B42318}
+.pc-title{flex:1;min-width:0;font-size:14px;font-weight:700;color:var(--ink)}
+.pc-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;flex:none}
+.pc-badge.late{background:#FDECEA;color:#B42318}
+.pc-badge.soon{background:#FFEDC7;color:#8A4204}
+.pc-badge.ok{background:var(--p2);color:var(--acc)}
+.pc-chips{display:flex;gap:6px;flex-wrap:wrap;direction:ltr;justify-content:flex-start}
+.pc-chip{display:inline-flex;align-items:center;gap:5px;background:#F3F1F8;color:var(--acc);border-radius:10px;padding:5px 9px;font-size:12px;font-weight:700}
+.pc-foot{display:flex;align-items:center;gap:10px;border-top:1px solid #F1EEF7;padding-top:9px;direction:ltr}
+.pc-dt{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink)}
+.pc-dt svg{color:var(--acc)}
+.pc-dt.late,.pc-dt.late svg{color:#B42318}
+.pc-sep{width:1px;height:14px;background:var(--line)}

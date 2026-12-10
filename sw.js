@@ -1,5 +1,5 @@
 // يخلي التطبيق ينفتح حتى بدون إنترنت. غيّر الرقم بعد أي تحديث حتى تنزل النسخة الجديدة.
-const CACHE = 'emperor-v1';
+const CACHE = 'emperor-v2';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/mark.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

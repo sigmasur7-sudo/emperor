@@ -214,18 +214,36 @@ function vHome() {
 
 function vBldg() {
   const b = S.v.b, i = bInfo(b), f = S.v.filter, fore = S.role === 'fore';
-  let rows = '';
+  const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = {
+    check: sv(18, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
+    wrench: sv(18, '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+    search: sv(18, '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+    layers: sv(14, '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
+    bld: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>'),
+    back: sv(20, '<path d="M15 18l-6-6 6-6"/>')
+  };
+  const defs = [['done', 'مكتملة', i.done, 'c-done', I.check], ['snag', 'بانتظار الإصلاح', i.snag, 'c-snag', I.wrench], ['pend', 'بانتظار الفحص', i.pend, 'c-pend', I.search]];
+  const stats = defs.map(([k, l, n, c, ico]) => `<button class="bst s-${k}${f === k ? ' sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><span class="bst-top"><b>${n}</b><span class="bst-ico">${ico}</span></span><span>${l}</span></button>`).join('');
+  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
+  let floors = '';
   for (let fl = FL - 1; fl >= 0; fl--) {
     let cells = '', dn = 0;
-    for (let a = 1; a <= AP; a++) { const id = b + '-' + fl + '-' + a, s = aptInfo(id).status; if (s === 'done') dn++; cells += `<button class="cell s-${s} ${f !== 'all' && f !== s ? 'dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`; }
-    rows += `<div class="frow"><div class="frh"><b>الطابق ${fl}</b><span>${dn} / 4 مكتملة</span></div><div class="cells">${cells}</div></div>`;
+    for (let a = 1; a <= AP; a++) {
+      const id = b + '-' + fl + '-' + a, s = aptInfo(id).status;
+      if (s === 'done') dn++;
+      cells += `<button class="bcell s-${s}${f !== 'all' && f !== s ? ' dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`;
+    }
+    floors += `<div class="bfl"><div class="bfl-h"><span class="bfl-t">${I.layers}الطابق ${fl}</span><span class="bfl-p"><span class="bfl-bar"><i style="width:${Math.round(dn / AP * 100)}%"></i></span>${dn} / ${AP} مكتملة</span></div><div class="bfl-cells">${cells}</div></div>`;
   }
-  return header({ title: `البناية ${b}`, sub: `${FL} طابق · ${FL * AP} شقة`, back: 'blds' }) +
-  `<div class="wrap">${staleNote()}
-    <div class="tiles">${[['done', 'مكتملة', i.done, 'var(--ok)'], ['snag', 'بانتظار الإصلاح', i.snag, 'var(--wn)'], ['pend', 'بانتظار الفحص', i.pend, 'var(--acc)']].map(([k, l, n, c]) => `<button class="tile ${f === k ? 'sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div>
-    <div class="pills">${[['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('')}</div>
-    <div class="legend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
-    ${rows}</div>`;
+  const art = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
+  return `<div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-n="blds" aria-label="رجوع">${I.back}</button></div></div>
+  <div class="bwrap">${staleNote()}
+    <div class="bstats">${stats}</div>
+    <div class="pills">${pills}</div>
+    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
+    ${floors}
+  </div>`;
 }
 
 function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => `<button data-a="lb" data-id="${esc(x)}" aria-label="عرض الصورة"><img data-ph="${esc(x)}" alt="صورة ملاحظة"${S.photos[x] ? ` src="${S.photos[x]}"` : ''}></button>`).join('')}</div>` : ''; }

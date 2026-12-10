@@ -619,13 +619,40 @@ function vReview() {
     ${!r ? `<div class="row"><button class="btn ok grow" data-a="rok" data-keys="${esc(keys)}">اعتماد</button><button class="btn grow" data-a="apt" data-id="${esc(s.apt)}">تعديل</button><button class="btn bad grow" data-a="rback" data-keys="${esc(keys)}">إرجاع</button></div>` : ''}</div>`; }).join('') : `<div class="empty">${tab === 'new' ? 'ماكو تحديثات جديدة' : 'لسه ماكو مراجعات'}</div>`}</div>`;
 }
 
+/* ---------- صلاحيات المستخدمين (المهندس فقط) ---------- */
+const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function vPerms() {
+  if (S.role !== 'eng') return header({ title: 'الصلاحيات', back: 'home' }) + '<div class="wrap"><div class="empty">هذي الصفحة للمهندس فقط</div></div>';
+  const list = Object.values(S.users).filter(u => !D.isEngEmail(u.email) && (u.role === 'fore' || u.role === 'blocked'));
+  const sel = S.v.pu;
+  const users = sel ? list.filter(u => u.id === sel) : list;
+  const card = u => {
+    const bl = u.buildings || [], pm = u.perms || {}, act = u.active !== false;
+    const fromV = u.from ? ymd(u.from) : '', untilV = u.until && u.until < 9999999999000 ? ymd(u.until) : '';
+    return `<div class="card" id="pc-${esc(u.id)}" style="gap:12px">
+      <div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${act ? 'c-ok' : 'c-bad'}">${act ? 'مفعّل' : 'موقوف'}</span></div>
+      <span class="mute lat">${esc(u.email || '')}</span>
+      <span class="mute">البنايات المسموحة</span>
+      <div class="row">${B.map(b => `<label class="chk"><input type="checkbox" name="pb" value="${b}"${bl.includes(b) ? ' checked' : ''}> ${b}</label>`).join('')}</div>
+      <span class="mute">الصلاحيات</span>
+      <div class="row"><label class="chk"><input type="checkbox" name="pi"${pm.inspect !== false ? ' checked' : ''}> الفحص والملاحظات</label><label class="chk"><input type="checkbox" name="pp"${pm.photos !== false ? ' checked' : ''}> رفع الصور</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" name="pa"${act ? ' checked' : ''}> الحساب مفعّل</label></div>
+      <span class="mute">صلاحية مؤقتة (اختياري، فاضي = بدون حد)</span>
+      <div class="row"><label class="fld grow"><span class="mute">من</span><input type="date" name="pf" value="${fromV}"></label><label class="fld grow"><span class="mute">إلى</span><input type="date" name="pe" value="${untilV}"></label></div>
+      <button class="btn pri" data-a="psv" data-u="${esc(u.id)}">حفظ الصلاحيات</button>
+    </div>`;
+  };
+  return header({ title: 'صلاحيات المستخدمين', sub: 'حدد البنايات والصلاحيات لكل فورمن', back: 'users' })
+    + `<div class="wrap">${users.length ? users.map(card).join('') : '<div class="empty">ماكو فورمن للإدارة. فعّل حساب من صفحة الحسابات أول</div>'}</div>`;
+}
+
 function vUsers() {
   const us = Object.values(S.users).filter(u => !D.isEngEmail(u.email)).sort((a, b) => (a.role === 'pending' ? -1 : 1) - (b.role === 'pending' ? -1 : 1) || (b.at || 0) - (a.at || 0));
   const RL = { pending: ['بانتظار موافقتك', 'c-wn'], fore: ['فورمن مفعّل', 'c-ok'], blocked: ['موقوف', 'c-bad'] };
   return header({ title: 'الحسابات', sub: 'وافق على حسابات الفورمنية أو أوقفها', back: 'home' }) +
   `<div class="wrap"><div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويطلع هنا حتى توافق عليه.</div>
   ${us.length ? us.map(u => { const r = RL[u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
-    <div class="row">${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role !== 'blocked' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
+    <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role !== 'blocked' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
 }
 
 /* ---------- شاشات الفورمن ---------- */
@@ -688,7 +715,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, prio: vPrio, pdet: vPdet };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
   const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
@@ -761,7 +788,7 @@ sheet.addEventListener('change', async e => {
         d = await toDataUrl(f, 1280, 0.7); if (d.length > 900000) d = await toDataUrl(f, 900, 0.6);
         if (d.length > 950000) throw new Error('big');
       }
-      const id = await D.addPhoto(d, S.uid); S.photos[id] = d; if (S.sheet) S.sheet.photos.push(id);
+      const id = await D.addPhoto(d, S.uid, String(S.v.apt || '').split('-')[0]); S.photos[id] = d; if (S.sheet) S.sheet.photos.push(id);
     } catch (err) {
       console.error(err);
       toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : 'ما انحفظ الملف، جرب ثاني');
@@ -848,8 +875,8 @@ function confirmSheet(title, body, label, fn) {
 }
 
 /* ---------- الكتابة ---------- */
-function saveApt(id, mut) { const cur = clone(S.apts[id]); cur.res = cur.res || {}; mut(cur); cur.id = id; cur.at = now(); cur.by = S.uid; S.apts = { ...S.apts, [id]: cur }; render(); D.setApt(id, cur).catch(fail); }
-function saveSnag(s) { S.snags = { ...S.snags, [s.id]: s }; render(); D.setSnag(s.id, s).catch(fail); }
+function saveApt(id, mut) { const cur = clone(S.apts[id]); cur.res = cur.res || {}; mut(cur); cur.id = id; cur.building = String(id).split('-')[0]; cur.at = now(); cur.by = S.uid; S.apts = { ...S.apts, [id]: cur }; render(); D.setApt(id, cur).catch(fail); }
+function saveSnag(s0) { const s = { ...s0, building: String(s0.apt || '').split('-')[0] }; S.snags = { ...S.snags, [s.id]: s }; render(); D.setSnag(s.id, s).catch(fail); }
 function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || {}; if (v) { cur.res[it] = v; cur.resAt[it] = now(); } else { delete cur.res[it]; delete cur.resAt[it]; } cur.approved = false; }
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
@@ -865,6 +892,25 @@ const A = {
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
   bldg: d => { S.v.b = d.b; S.v.filter = 'all'; go('bldg'); },
   filter: d => { S.v.filter = d.f; go('bldg', true); },
+  pview: d => { S.v.pu = d.u; go('perms'); },
+  psv: d => {
+    const u = S.users[d.u], card = document.getElementById('pc-' + d.u);
+    if (!u || !card) return;
+    const buildings = [...card.querySelectorAll('input[name=pb]:checked')].map(i => i.value);
+    const perms = { inspect: card.querySelector('input[name=pi]').checked, photos: card.querySelector('input[name=pp]').checked };
+    const active = card.querySelector('input[name=pa]').checked;
+    const fv = card.querySelector('input[name=pf]').value, ev = card.querySelector('input[name=pe]').value;
+    const from = fv ? new Date(fv + 'T00:00:00').getTime() : 0;
+    const until = ev ? new Date(ev + 'T23:59:59').getTime() : 9999999999999;
+    if (until < from) { toast('تاريخ النهاية قبل البداية'); return; }
+    const before = { buildings: u.buildings || [], perms: u.perms || {}, active: u.active !== false, from: u.from || 0, until: u.until || 9999999999999 };
+    const after = { buildings, perms, active, from, until };
+    S.users = { ...S.users, [d.u]: { ...u, ...after } }; render();
+    D.setScope(d.u, after).then(() => {
+      D.addAudit({ type: 'perm_change', target: d.u, targetName: u.name || '', targetEmail: u.email || '', before, after, by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail);
+      toast('انحفظت الصلاحيات');
+    }).catch(fail);
+  },
   rper: d => { S.v.rp = d.p; go('home', true); },
   rview: () => previewPeriod(),
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
@@ -954,9 +1000,10 @@ const A = {
     if (S.busy) return;
     const id = S.v.apt, dr = draftOf(id), items = Object.entries(dr);
     if (!items.length) return;
+    if (!inMyScope(id) || (S.me && S.me.perms && S.me.perms.inspect === false)) { toast('ما عندك صلاحية لهذي البناية'); return; }
     for (const [it, x] of items) {
       const sid = safeId(id + '_' + it + '_' + now() + '_' + Math.random().toString(36).slice(2, 6));
-      const doc = { id: sid, apt: id, it, v: x.v, text: x.text || '', photos: x.photos || [], at: now(), by: S.uid };
+      const doc = { id: sid, apt: id, it, v: x.v, text: x.text || '', photos: x.photos || [], at: now(), by: S.uid, building: id.split('-')[0] };
       S.subs = { ...S.subs, [sid]: doc }; D.addSub(sid, doc).catch(fail);
       delete dr[it];
     }
@@ -1001,11 +1048,14 @@ function loadDraft() {
 
 /* ---------- ربط البيانات ---------- */
 function stop() { S.unsubs.forEach(u => { try { u(); } catch (e) {} }); S.unsubs = []; }
+const myBuildings = () => (S.me && Array.isArray(S.me.buildings) ? S.me.buildings : []);
+const inMyScope = id => S.role === 'eng' || myBuildings().includes(String(id || '').split('-')[0]);
 function startData() {
   const err = e => { console.error(e); };
   const mark = cache => { S.stale = cache && !navigator.onLine; };
-  S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err));
-  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err));
+  const sc = S.role === 'fore' ? ['building', 'in', myBuildings().length ? myBuildings() : ['__none__']] : null;
+  S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err, sc));
+  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err, sc));
   if (S.role === 'eng') { S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err)); }
   else S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err, ['by', '==', S.uid]));
 }
@@ -1038,6 +1088,9 @@ else {
       const r = D.isEngEmail(S.email) ? 'eng' : (S.me && S.me.role) || 'pending';
       S.role = r === 'eng' ? 'eng' : r === 'fore' ? 'fore' : r === 'blocked' ? 'blocked' : 'pending';
       if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore') { S.v.n = S.role === 'fore' ? 'fhome' : 'home'; startData(); } }
+      const sk = S.role === 'fore' ? JSON.stringify([S.me.buildings || [], S.me.perms || {}, S.me.active, S.me.from, S.me.until]) : '';
+      if (S.role === 'fore' && prev === 'fore' && sk !== S.scopeKey) { stop(); startData(); }
+      S.scopeKey = sk;
       render();
       if (S.role === 'eng') setupPush();
     };

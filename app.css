@@ -538,3 +538,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .hr-go{border:0;border-radius:18px;background:var(--acc);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;width:100%}
 .hr-go span{flex:1;text-align:start}
 .hr-go svg{color:#fff}
+
+/* صلاحيات المستخدمين */
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;background:var(--p2);border-radius:12px;padding:8px 10px;color:var(--acc);font-weight:700;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc);margin:0}

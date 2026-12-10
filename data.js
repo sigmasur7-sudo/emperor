@@ -58,10 +58,12 @@ export async function webPushToken(reg) {
 }
 export async function onWebPush(cb) { if (await isSupported()) onMessage(getMessaging(app), cb); }
 export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
+// صلاحيات المستخدم: البنايات والصلاحيات والحالة والفترة
+export const setScope = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 
 // الصور تنحفظ مضغوطة داخل Firestore (ما تحتاج خطة Blaze)
-export async function addPhoto(dataUrl, uid) {
-  const r = await addDoc(collection(db, 'photos'), { data: dataUrl, by: uid, at: Date.now() });
+export async function addPhoto(dataUrl, uid, building) {
+  const r = await addDoc(collection(db, 'photos'), { data: dataUrl, by: uid, building: building || '', at: Date.now() });
   return r.id;
 }
 export async function getPhoto(id) {

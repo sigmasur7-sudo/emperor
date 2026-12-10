@@ -435,7 +435,8 @@ function render() {
   const v = S.v.n;
   const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
   const y = window.scrollY;
-  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (v === 'sec' ? '' : nav());
+  const showNav = ['home', 'fhome', 'blds', 'bldg'].includes(v);
+  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
   if (S._keep) window.scrollTo(0, y);
   S._keep = false;
   hydrate(app);

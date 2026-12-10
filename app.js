@@ -303,21 +303,24 @@ function vSec() {
   const sn = snagsOf(id).filter(s => s.status !== 'closed');
   const dn = sec.items.filter(x => inf.res[x.id]).length, pct = Math.round(dn / sec.items.length * 100);
   const [b, f] = String(id).split('-');
+  const aptNo = apLbl(id).split('-')[1].replace(/^\d/, '') && String(id.split('-')[2] || '').padStart(2, '0');
+  const chevR = sv(18, '<path d="M9 18l6-6-6-6"/>');
+  const dots = SECS.map((_, k) => `<i class="${k === si ? 'on' : ''}"></i>`).join('');
   const rows = sec.items.map((x, k) => {
     const v = inf.res[x.id], its = sn.filter(s => s.it === x.id);
     return `<div class="ic${v === 'ok' ? ' is-ok' : v === 'fail' ? ' is-fail' : ''}">
       <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>
         <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
       ${its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('')}
-      <div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">${ic.list}إضافة ملاحظة</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">${ic.cam}إضافة صورة</button></div>
+      <div class="ic-act"><button class="btn sm" data-a="efail" data-it="${x.id}">إضافة ملاحظة${ic.list}</button><button class="btn sm" data-a="ephoto" data-it="${x.id}">إضافة صورة${ic.cam}</button></div>
     </div>`;
   }).join('');
-  return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${secIco(si, 22)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>الشقة ${apLbl(id)} · البناية ${b}</span></div><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button></div></div>
-  <div class="bwrap" style="padding-bottom:190px">${staleNote()}
-    <div class="secprog"><div class="row" style="justify-content:space-between"><b>${dn} / ${sec.items.length}</b><span class="mute">بند مفحوص</span></div><div class="secprog-bar"><span class="bar"><i style="width:${pct}%;background:var(--ok)"></i></span><b>${pct}%</b></div></div>
+  return `<div class="bhead sec-head"><div class="bhead-row"><span class="bhead-ico">${secIco(si, 22)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div><button class="bhead-back" data-a="go" data-n="apt" aria-label="رجوع">${chevL}</button></div></div>
+  <div class="bwrap sec-wrap">${staleNote()}
+    <div class="secprog"><div class="secprog-n"><b>${dn} / ${sec.items.length}</b><span>بند مفحوص</span></div><span class="bar"><i style="width:${pct}%;background:var(--acc)"></i></span><b class="secprog-p">${pct}%</b></div>
     ${rows}
   </div>
-  <div class="secnav"><button class="btn" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>${chevL}القسم السابق</button><span class="secdots">${si + 1} من ${n}</span><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>القسم التالي${sv(18, '<path d="M9 18l6-6-6-6"/>')}</button></div>`;
+  <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
 function vSnags() {
@@ -432,7 +435,7 @@ function render() {
   const v = S.v.n;
   const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
   const y = window.scrollY;
-  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + nav();
+  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (v === 'sec' ? '' : nav());
   if (S._keep) window.scrollTo(0, y);
   S._keep = false;
   hydrate(app);

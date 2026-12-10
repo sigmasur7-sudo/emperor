@@ -106,18 +106,18 @@ function vHome() {
   const so = sn.filter(s => s.status === 'open').length, sf = sn.filter(s => s.status === 'fixed').length, sc = sn.filter(s => s.status === 'closed').length;
   const nn = newSubs().length, pu = pendingUsers().length;
   return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'مهندس الميكانيك · الاستلام النهائي',
-    right: `<button class="ib" data-a="go" data-n="review" aria-label="تحديثات الفورمن">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" aria-label="القائمة">${ic.menu}</button>` }) +
+    right: `<button class="ib" data-a="go" data-n="review" aria-label="تحديثات الفورمن" data-tip="تحديثات الفورمن: تحديثات بانتظار اعتمادك">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" aria-label="الحسابات" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" aria-label="القائمة" data-tip="المساعدة وتسجيل الخروج">${ic.menu}</button>` }) +
   `<div class="wrap">${staleNote()}
   ${pu ? `<button class="note c-p" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب جديد بانتظار موافقتك</b></span>${ic.chev}</button>` : ''}
   <div class="hero">
     <div class="hero-top">${ring(pct, 96, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
-      <div class="grow"><div class="hl">نسبة الاستلام النهائي</div><div class="hb">${t.done} <span>من ${all} شقة</span></div><div class="hs">3 بنايات · 16 طابق · 4 شقق</div></div>
+      <div class="grow"><div class="hl">نسبة الاستلام النهائي</div><div class="hb">${t.done} <span>من ${all} شقة</span></div><div class="hs">طريقة الحساب: عدد الشقق المعتمدة ÷ إجمالي الشقق (${all}). الشقة تُعتبر معتمدة بعد فحص كل بنودها، وإغلاق ملاحظاتها، والتوقيع عليها.</div></div>
     </div>
-    <div class="chips"><span class="chip2">بها ملاحظات <b>${t.snag}</b></span><span class="chip2">غير مستلمة <b>${t.pend}</b></span><span class="chip2">مكتملة <b>${t.done}</b></span></div>
+    <div class="chips4"><div class="c4"><b>${all}</b><span>إجمالي الشقق</span></div><div class="c4"><b>${t.done}</b><span>مكتملة</span></div><div class="c4"><b>${t.snag}</b><span>بها ملاحظات</span></div><div class="c4"><b>${t.pend}</b><span>غير مستلمة</span></div></div>
   </div>
   ${nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b><br><span style="font-size:12px">بانتظار اعتمادك</span></span>${ic.chev}</button>` : ''}
   <div class="h2"><span class="mute">16 طابق · 4 شقق · 3 حمامات</span><h2>البنايات</h2></div>
-  ${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${i.done} / 64</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:11px">ملاحظات: <b style="color:var(--wn)">${i.snag}</b> · غير مستلمة: <b>${i.pend}</b></span></span>${ic.chev}</button>`; }).join('')}
+  ${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">مكتملة ${i.done} من 64</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:11px">شقق بها ملاحظات: <b style="color:var(--wn)">${i.snag}</b> · غير مستلمة: <b>${i.pend}</b></span></span>${ic.chev}</button>`; }).join('')}
   <div class="h2"><button class="lnk" data-a="go" data-n="snags">عرض الكل</button><h2>متابعة الملاحظات</h2></div>
   <div class="tiles">${[['open', so, 'بانتظار الإصلاح', 'var(--wn)'], ['fixed', sf, 'تنتظر فحصك', 'var(--acc)'], ['closed', sc, 'مغلقة', 'var(--ok)']].map(([k, n, l, c]) => `<button class="tile" data-a="snagtab" data-st="${k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div></div>`;
 }
@@ -164,7 +164,7 @@ function vApt() {
   }).join('');
   const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
   return header({ title: `الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`,
-    extra: `<div class="prog"><div class="row" style="justify-content:space-between"><span class="mute">بنود الفحص</span><b>${inf.done} / ${TOTAL} · ملاحظات مفتوحة ${Math.max(inf.open, inf.failN)}</b></div><div class="bar"><i style="width:${inf.done / TOTAL * 100}%;background:var(--acc)"></i></div></div>` }) +
+    extra: `<div class="prog"><div class="row" style="justify-content:space-between"><span class="mute">بنود الفحص</span><b>${inf.done} / ${TOTAL} · ملاحظات مفتوحة ${inf.open}</b></div><div class="bar"><i style="width:${inf.done / TOTAL * 100}%;background:var(--acc)"></i></div></div>` }) +
   `<div class="wrap" style="padding-bottom:${ro ? 16 : 250}px">${staleNote()}${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}${secs}</div>
   ${ro ? '' : `<div class="foot"><div class="row">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div><span class="mute" style="text-align:center;font-size:11px">${inf.approved ? 'الشقة مكتملة الاستلام' : can ? 'كل البنود مطابقة، تكدر تعتمد بعد التوقيع' : 'الاعتماد يتفعّل بعد فحص كل البنود وإغلاق الملاحظات'}</span></div>`}`;
 }
@@ -176,7 +176,7 @@ function vSnags() {
   return header({ title: 'متابعة الملاحظات', sub: 'من الملاحظة لحد الإصلاح والإغلاق', back: 'home' }) +
   `<div class="wrap"><div class="seg">${[['all', 'الكل'], ...B.map(x => [x, x])].map(([k, l]) => `<button class="${sb === k ? 'on' : ''}" data-a="sb" data-b="${k}">${l}</button>`).join('')}</div>
   <div class="tiles">${[['open', 'بانتظار الإصلاح', 'var(--wn)'], ['fixed', 'تنتظر فحصك', 'var(--acc)'], ['closed', 'مغلقة', 'var(--ok)']].map(([k, l, c]) => `<button class="tile ${st === k ? 'sel' : ''}" data-a="snagtab" data-st="${k}"><b style="color:${c}">${inB.filter(s => s.status === k).length}</b><span>${l}</span></button>`).join('')}</div>
-  ${list.length ? list.map(s => `<div class="card"><div class="row"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button><b class="grow" style="font-size:13px">${esc(IT[s.it].ar)}</b><span class="mute">${ago(s.at)}</span></div><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:11px">${s.src === 'fore' ? 'من الفورمن: ' + esc(nameOf(s.by)) : 'سجلها المهندس'}</span>
+  ${list.length ? list.map(s => `<div class="card snagc" data-a="apt" data-id="${esc(s.apt)}"><div class="row"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button><b class="grow" style="font-size:13px">${esc(IT[s.it].ar)}</b><span class="mute">${ago(s.at)}</span></div><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="mute" style="font-size:11px">${s.src === 'fore' ? 'من الفورمن: ' + esc(nameOf(s.by)) : 'سجلها المهندس'}</span>
    ${s.status === 'open' ? `<button class="btn" data-a="sfix" data-id="${esc(s.id)}">تم الإصلاح · حوّلها لإعادة الفحص</button>` : s.status === 'fixed' ? `<div class="row"><button class="btn ok grow" data-a="sclose" data-id="${esc(s.id)}">فحصتها · إغلاق</button><button class="btn bad" data-a="sopen" data-id="${esc(s.id)}">ما تصلّحت</button></div>` : `<span class="chip c-ok" style="align-self:flex-start">مغلقة ${ago(s.closedAt)}</span>`}</div>`).join('') : `<div class="empty">ماكو ملاحظات بهذي الحالة</div>`}</div>`;
 }
 
@@ -210,7 +210,7 @@ function vUsers() {
 /* ---------- شاشات الفورمن ---------- */
 function vFHome() {
   const mine = mySubs(), back = mine.filter(s => (s.rv || {}).status === 'back'), wait = mine.filter(s => !s.rv).length, okd = mine.filter(s => (s.rv || {}).status === 'ok').length;
-  return header({ title: 'أهلاً ' + esc((S.me && S.me.name) || ''), sub: 'فورمن · استلام ورفع صور فقط', right: `<button class="ib" data-a="menu" aria-label="القائمة">${ic.menu}</button>` }) +
+  return header({ title: 'أهلاً ' + esc((S.me && S.me.name) || ''), sub: 'فورمن · استلام ورفع صور فقط', right: `<button class="ib" data-a="menu" aria-label="القائمة" data-tip="المساعدة وتسجيل الخروج">${ic.menu}</button>` }) +
   `<div class="wrap">${staleNote()}
   <div class="tiles"><div class="tile"><b>${wait}</b><span>بانتظار المهندس</span></div><div class="tile"><b style="color:var(--ok)">${okd}</b><span>معتمدة</span></div><div class="tile"><b style="color:var(--bad)">${back.length}</b><span>مُرجعة للتصحيح</span></div></div>
   ${back.map(s => `<button class="note c-bad col" data-a="apt" data-id="${esc(s.apt)}"><b>${esc(lbl(s.apt))} · ${esc(IT[s.it] ? IT[s.it].ar : '')} · أرجعها المهندس</b><span style="font-size:12px">${s.rv.note ? esc(s.rv.note) : ''}</span></button>`).join('')}
@@ -453,7 +453,10 @@ const A = {
     saveDraft(); render(); toast('انرسل ' + items.length + ' بند للمهندس');
   }
 };
+app.addEventListener('pointerdown', e => { S.tipFired = false; const t = e.target.closest('[data-tip]'); clearTimeout(S.tipT); if (!t) return; S.tipT = setTimeout(() => { S.tipFired = true; toast(t.dataset.tip); }, 550); });
+['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => app.addEventListener(ev, () => clearTimeout(S.tipT)));
 app.addEventListener('click', e => {
+  if (S.tipFired) { S.tipFired = false; return; }
   const t = e.target.closest('[data-a]'); if (!t || t.disabled) return;
   const f = A[t.dataset.a]; if (!f) return;
   if (ENG_ONLY.test(t.dataset.a) && S.role !== 'eng') return;

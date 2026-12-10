@@ -90,14 +90,28 @@ function nav() {
   const n = S.v.n;
   if (S.role === 'fore') {
     const back = mySubs().filter(s => (s.rv || {}).status === 'back').length;
-    return `<nav class="nav"><button class="${n === 'fhome' ? 'on' : ''}" data-a="go" data-n="fhome">${ic.list}مهامي</button><button class="${n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="bldg">${ic.bld}البنايات</button><button class="${n === 'fsubs' ? 'on' : ''}" data-a="go" data-n="fsubs">${back ? `<span class="badge">${back}</span>` : ''}${ic.cam}إرسالاتي</button></nav>`;
+    return `<nav class="nav"><button class="${n === 'fhome' ? 'on' : ''}" data-a="go" data-n="fhome">${ic.list}مهامي</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'fsubs' ? 'on' : ''}" data-a="go" data-n="fsubs">${back ? `<span class="badge">${back}</span>` : ''}${ic.cam}إرسالاتي</button></nav>`;
   }
   const nn = newSubs().length;
-  return `<nav class="nav"><button class="${n === 'home' ? 'on' : ''}" data-a="go" data-n="home">${ic.home}الرئيسية</button><button class="${n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="bldg">${ic.bld}البنايات</button><button class="${n === 'snags' ? 'on' : ''}" data-a="go" data-n="snags">${ic.wrench}الملاحظات</button><button class="${n === 'review' ? 'on' : ''}" data-a="go" data-n="review">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.inbox}الفورمن</button></nav>`;
+  return `<nav class="nav"><button class="${n === 'home' ? 'on' : ''}" data-a="go" data-n="home">${ic.home}الرئيسية</button><button class="${n === 'blds' || n === 'bldg' || n === 'apt' ? 'on' : ''}" data-a="go" data-n="blds">${ic.bld}البنايات</button><button class="${n === 'snags' ? 'on' : ''}" data-a="go" data-n="snags">${ic.wrench}الملاحظات</button><button class="${n === 'review' ? 'on' : ''}" data-a="go" data-n="review">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.inbox}الفورمن</button></nav>`;
 }
 const staleNote = () => S.stale ? `<div class="note c-wn">تشتغل بدون إنترنت. التغييرات تنحفظ بالموبايل وتنرسل أول ما يرجع الاتصال.</div>` : '';
 
 /* ---------- شاشات المهندس ---------- */
+function recentActs() {
+  const ev = [];
+  for (const s of Object.values(S.snags)) if (IT[s.it]) {
+    const t = s.status === 'closed' ? 'أُغلقت ملاحظة' : s.status === 'fixed' ? 'تم إصلاح ملاحظة' : 'سُجّلت ملاحظة';
+    ev.push({ at: s.closedAt || s.fixedAt || s.at, t, d: lbl(s.apt) + ' · ' + IT[s.it].ar });
+  }
+  for (const a of Object.values(S.apts)) if (a.approved && a.approvedAt) ev.push({ at: a.approvedAt, t: 'اعتماد استلام نهائي', d: lbl(a.id) });
+  return ev.sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 5);
+}
+function vBlds() {
+  const bs = B.map(b => [b, bInfo(b)]);
+  return header({ title: 'البنايات', sub: 'اختر بناية لعرض طوابقها وشققها', back: S.role === 'fore' ? 'fhome' : 'home' }) +
+  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بها ملاحظات ${i.snag} · غير مستلمة ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
+}
 function vHome() {
   const t = { done: 0, snag: 0, pend: 0 };
   const bs = B.map(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; return [b, i]; });
@@ -116,8 +130,10 @@ function vHome() {
     <div class="chips4"><div class="c4"><b>${all}</b><span>إجمالي الشقق</span></div><div class="c4"><b>${t.done}</b><span>مكتملة</span></div><div class="c4"><b>${t.snag}</b><span>بها ملاحظات</span></div><div class="c4"><b>${t.pend}</b><span>غير مستلمة</span></div></div>
   </div>
   ${nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b><br><span style="font-size:12px">بانتظار اعتمادك</span></span>${ic.chev}</button>` : ''}
-  <div class="h2"><span class="mute">16 طابق · 4 شقق · 3 حمامات</span><h2>البنايات</h2></div>
-  ${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">مكتملة ${i.done} من 64</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:11px">شقق بها ملاحظات: <b style="color:var(--wn)">${i.snag}</b> · غير مستلمة: <b>${i.pend}</b></span></span>${ic.chev}</button>`; }).join('')}
+  <div class="h2"><button class="lnk" data-a="go" data-n="blds">عرض جميع البنايات</button><h2>البنايات</h2></div>
+  <div class="bsum">${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bmini" data-a="bldg" data-b="${b}"><b>${b}</b><span>مكتملة ${p}%</span><span class="mute">ملاحظات ${i.snag}</span></button>`; }).join('')}</div>
+  <div class="h2"><h2>آخر النشاطات</h2></div>
+  <div class="card">${recentActs().map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div>
   <div class="h2"><button class="lnk" data-a="go" data-n="snags">عرض الكل</button><h2>متابعة الملاحظات</h2></div>
   <div class="tiles">${[['open', so, 'بانتظار الإصلاح', 'var(--wn)'], ['fixed', sf, 'تنتظر فحصك', 'var(--acc)'], ['closed', sc, 'مغلقة', 'var(--ok)']].map(([k, n, l, c]) => `<button class="tile" data-a="snagtab" data-st="${k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div></div>`;
 }
@@ -130,7 +146,7 @@ function vBldg() {
     for (let a = 1; a <= AP; a++) { const id = b + '-' + fl + '-' + a, s = aptInfo(id).status; if (s === 'done') dn++; cells += `<button class="cell s-${s} ${f !== 'all' && f !== s ? 'dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`; }
     rows += `<div class="frow"><div class="frh"><b>الطابق ${fl}</b><span>${dn} / 4 مكتملة</span></div><div class="cells">${cells}</div></div>`;
   }
-  return header({ title: `البناية ${b}`, sub: `${FL} طابق · ${FL * AP} شقة`, back: fore ? 'fhome' : 'home' }) +
+  return header({ title: `البناية ${b}`, sub: `${FL} طابق · ${FL * AP} شقة`, back: 'blds' }) +
   `<div class="wrap">${staleNote()}
     <div class="seg">${B.map(x => `<button class="${x === b ? 'on' : ''}" data-a="bldg" data-b="${x}">${x}</button>`).join('')}</div>
     <div class="tiles">${[['done', 'مكتملة', i.done, 'var(--ok)'], ['snag', 'بيها ملاحظات', i.snag, 'var(--wn)'], ['pend', 'غير مستلمة', i.pend, 'var(--acc)']].map(([k, l, n, c]) => `<button class="tile ${f === k ? 'sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div>
@@ -215,8 +231,8 @@ function vFHome() {
   `<div class="wrap">${staleNote()}
   <div class="tiles"><div class="tile"><b>${wait}</b><span>بانتظار المهندس</span></div><div class="tile"><b style="color:var(--ok)">${okd}</b><span>معتمدة</span></div><div class="tile"><b style="color:var(--bad)">${back.length}</b><span>مُرجعة للتصحيح</span></div></div>
   ${back.map(s => `<button class="note c-bad col" data-a="apt" data-id="${esc(s.apt)}"><b>${esc(lbl(s.apt))} · ${esc(IT[s.it] ? IT[s.it].ar : '')} · أرجعها المهندس</b><span style="font-size:12px">${s.rv.note ? esc(s.rv.note) : ''}</span></button>`).join('')}
-  <div class="h2"><h2>اختر البناية</h2></div>
-  ${B.map(b => { const i = bInfo(b); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column"><b>البناية ${b}</b><span class="mute">مكتملة ${i.done} · ملاحظات ${i.snag} · غير مستلمة ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}
+  <div class="h2"><h2>البنايات</h2></div>
+  <button class="btn pri" data-a="go" data-n="blds">عرض البنايات</button>
   <div class="note c-p">${ic.lock} تكدر تفحص البنود وترفع صور الملاحظات. التعديل والاعتماد من صلاحية المهندس.</div></div>`;
 }
 const draftOf = id => S.draft[id] || (S.draft[id] = {});
@@ -268,7 +284,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, bldg: vBldg, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs };
   const y = window.scrollY;
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + nav();
   if (S._keep) window.scrollTo(0, y);

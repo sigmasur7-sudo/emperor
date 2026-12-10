@@ -172,3 +172,13 @@ input,textarea{font-family:inherit}
 .d-snag{background:#E0A23A}
 .d-pend{background:#8F8AA0}
 .tile{cursor:pointer;font:inherit;text-align:right}
+
+/* الرئيسية كلوحة ملخص + شريط البنايات المختصر + النشاطات */
+.bsum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bmini{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:right;cursor:pointer;font:inherit}
+.bmini b{font-size:20px;font-weight:800;color:var(--acc)}
+.bmini span{font-size:12px}
+.act{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #F1EEF7}
+.act:first-child{border-top:0}
+.act b{display:block;font-size:14px}
+.adot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}

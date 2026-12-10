@@ -322,3 +322,14 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .bsr-code{font-size:13px;min-width:30px}
 .dash .bsr-p{font-size:11px;min-width:30px}
 .dash .bar{height:5px}
+
+/* توحيد الأيقونات: أصغر وخط متوسط، والأزرار بنفس حجم الضغط */
+.app svg,#app svg{stroke-width:1.7}
+.nav button svg{width:17px;height:17px}
+.ib svg{width:18px;height:18px}
+.tic svg{width:17px;height:17px}
+.yn svg{width:15px;height:15px}
+.pc-ico svg{width:13px;height:13px}
+.lnk svg,.note svg{width:16px;height:16px}
+.dash .tiles.big .tile b{font-size:22px}
+.nav button{gap:2px}

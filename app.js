@@ -217,6 +217,7 @@ function vHome() {
       ${bs.map(([b, i]) => { const p = Math.round(i.done / (FL * AP) * 100); return `<button class="bsr" data-a="bldg" data-b="${b}"><span class="bsr-code">${b}</span><span class="bsr-mid"><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span></span><span class="bsr-p">${p}%</span></button>`; }).join('')}
     </div>
   </div>
+  ${homeReports()}
   </div>`;
 }
 function vBldg() {
@@ -473,6 +474,90 @@ function vSec() {
   <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
+/* ---------- التقارير الزمنية (الرئيسية) ---------- */
+const PER = { day: 'اليوم', week: 'الأسبوع', month: 'الشهر' };
+const PER_SUB = { day: 'تقرير يومي', week: 'تقرير أسبوعي', month: 'تقرير شهري' };
+const DAY_MS = 86400000;
+function periodRange(p) {
+  const n = new Date();
+  const from = p === 'day' ? new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
+    : p === 'week' ? n.getTime() - 7 * DAY_MS
+    : new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+  return { from, to: n.getTime() };
+}
+const inRange = (t, r) => typeof t === 'number' && t >= r.from && t <= r.to;
+function periodData(p) {
+  const r = periodRange(p);
+  const apts = Object.entries(S.apts)
+    .filter(([id, a]) => a && a.approved && inRange(a.approvedAt, r))
+    .map(([id, a]) => ({ id, at: a.approvedAt, by: a.approvedByName || '', ref: a.approvalRef || '' }))
+    .sort((x, y) => x.at - y.at);
+  let checked = 0;
+  for (const a of Object.values(S.apts)) for (const it in (a.resAt || {})) if (IT[it] && inRange(a.resAt[it], r)) checked++;
+  const snags = Object.values(S.snags).filter(s => IT[s.it]);
+  return {
+    r, apts, checked,
+    opened: snags.filter(s => inRange(s.at, r)),
+    fixed: snags.filter(s => inRange(s.fixedAt, r)),
+    closed: snags.filter(s => inRange(s.closedAt, r)).sort((x, y) => x.closedAt - y.closedAt)
+  };
+}
+function periodBlocks(p) {
+  const d = periodData(p);
+  const head = `<div class="rp-top"><img src="icons/mark.png" alt=""><div class="rp-title"><h1>EMPEROR HILLS</h1><h2>التقرير الزمني للأعمال · ${PER[p]}</h2></div><span class="rp-badge">${fDate(d.r.from)} — ${fDate(d.r.to)}</span></div>`;
+  const sum = `<div class="rp-sec"><h3>1. ملخص الفترة</h3><table class="rp-t"><tr><th>شقق معتمدة</th><td>${d.apts.length}</td><th>بنود مفحوصة</th><td>${d.checked}</td></tr><tr><th>ملاحظات جديدة</th><td>${d.opened.length}</td><th>ملاحظات أُصلحت</th><td>${d.fixed.length}</td></tr><tr><th>ملاحظات أُغلقت</th><td colspan="3">${d.closed.length}</td></tr></table></div>`;
+  const apts = `<div class="rp-sec"><h3>2. الشقق المعتمدة</h3>${d.apts.length ? `<table class="rp-t"><tr><th>الشقة</th><th>تاريخ الاعتماد</th><th>المهندس</th><th>الرقم المرجعي</th></tr>${d.apts.slice(0, 200).map(a => `<tr><td>${esc(lbl(a.id))}</td><td>${fDT(a.at)}</td><td>${esc(a.by)}</td><td class="en">${esc(a.ref)}</td></tr>`).join('')}</table>` : '<p>ماكو شقق معتمدة بهذي الفترة</p>'}</div>`;
+  const notes = `<div class="rp-sec"><h3>3. الملاحظات المغلقة</h3>${d.closed.length ? `<table class="rp-t"><tr><th>الشقة</th><th>البند</th><th>تاريخ الإغلاق</th><th>أغلقها</th></tr>${d.closed.slice(0, 200).map(s => `<tr><td>${esc(lbl(s.apt))}</td><td>${esc((IT[s.it] && IT[s.it].ar) || '')}</td><td>${fDT(s.closedAt)}</td><td>${esc(s.closedByName || '')}</td></tr>`).join('')}</table>` : '<p>ماكو ملاحظات مغلقة بهذي الفترة</p>'}</div>`;
+  return [head, sum, apts, notes];
+}
+function homeReports() {
+  const p = S.v.rp || 'day', d = periodData(p);
+  const cal = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  const bars = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-7"/></svg>';
+  const pdf = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  const tile = k => `<button class="hr-tile${p === k ? ' on' : ''}" data-a="rper" data-p="${k}" aria-pressed="${p === k}"><span class="hr-tile-ico">${cal}</span><b>${PER[k]}</b><span>${PER_SUB[k]}</span></button>`;
+  const stat = (n, l) => `<div><b>${n}</b><span>${l}</span></div>`;
+  return `<section class="hr-card" aria-label="التقارير والإنجازات">
+    <div class="hr-head"><span class="hr-ico">${bars}</span><h2>التقارير والإنجازات</h2></div>
+    <div class="hr-body">
+      <div class="hr-tiles">${tile('day')}${tile('week')}${tile('month')}</div>
+      <div class="hr-sum">${stat(d.apts.length, 'شقق معتمدة')}${stat(d.checked, 'بنود مفحوصة')}${stat(d.closed.length, 'ملاحظات مغلقة')}${stat(d.fixed.length, 'ملاحظات أُصلحت')}</div>
+      <button class="hr-go" data-a="rview">${pdf}<span>عرض التقارير وإصدار PDF</span>${ic.chev}</button>
+    </div>
+  </section>`;
+}
+function previewPeriod() {
+  const p = S.v.rp || 'day';
+  openSheet(`<style>${REPORT_CSS}</style><h3>معاينة التقرير</h3><span class="mute">${PER[p]} · ${PER_SUB[p]}</span>${periodBlocks(p).map(b => `<div class="blk">${b}</div>`).join('')}<div class="row acts"><button class="btn pri grow" data-a="rpdf">إصدار PDF</button><button class="btn" data-a="close">إغلاق</button></div>`, 'rp-sheet');
+}
+async function periodPdf() {
+  const p = S.v.rp || 'day', d = periodData(p);
+  toast('جاري تجهيز التقرير…');
+  let host = null;
+  try {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:794px;background:#fff;direction:rtl;padding:24px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:12px';
+    host.innerHTML = `<style>${REPORT_CSS}</style>` + periodBlocks(p).map(b => `<div class="blk">${b}</div>`).join('');
+    document.body.appendChild(host);
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const M = 12, W = 210 - 2 * M, PH = 297, FOOT = 14; let y = M;
+    for (const el of host.querySelectorAll('.blk')) {
+      const cv = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 });
+      const h = cv.height / (cv.width / W);
+      if (y + h > PH - FOOT && y > M) { doc.addPage(); y = M; }
+      doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', M, y, W, h);
+      y += h + 4;
+    }
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`EMPEROR · ${PER[p]} · Page ${i} of ${n}`, 105, PH - 6, { align: 'center' }); }
+    const t = new Date(d.r.to), ymd = `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}`;
+    await deliverPdf(doc, `EMPEROR-${p}-${ymd}.pdf`);
+  } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
+  finally { if (host) host.remove(); }
+}
+
 function vPrio() {
   const sn = Object.values(S.snags).filter(s => IT[s.it] && s.pri && s.status !== 'closed');
   return header({ title: 'ملاحظات الأولوية', sub: `${sn.length} مفتوحة · C2 · C4 · C6`, back: 'home' }) + `<div class="wrap">${prioList(sn)}</div>`;
@@ -702,6 +787,7 @@ function initSig() {
 sheet.addEventListener('click', async e => {
   const t = e.target.closest('[data-a]'); if (!t) return;
   const a = t.dataset.a;
+  if (a === 'rpdf') { periodPdf(); return; }
   if (a === 'ptype') {
     S.sheet.pri = t.dataset.v === 'p';
     sheet.querySelectorAll('[data-a="ptype"]').forEach(b => b.classList.toggle('on', b === t));
@@ -764,7 +850,7 @@ function confirmSheet(title, body, label, fn) {
 /* ---------- الكتابة ---------- */
 function saveApt(id, mut) { const cur = clone(S.apts[id]); cur.res = cur.res || {}; mut(cur); cur.id = id; cur.at = now(); cur.by = S.uid; S.apts = { ...S.apts, [id]: cur }; render(); D.setApt(id, cur).catch(fail); }
 function saveSnag(s) { S.snags = { ...S.snags, [s.id]: s }; render(); D.setSnag(s.id, s).catch(fail); }
-function setRes(cur, it, v) { cur.res = cur.res || {}; if (v) cur.res[it] = v; else delete cur.res[it]; cur.approved = false; }
+function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || {}; if (v) { cur.res[it] = v; cur.resAt[it] = now(); } else { delete cur.res[it]; delete cur.resAt[it]; } cur.approved = false; }
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
@@ -779,6 +865,8 @@ const A = {
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
   bldg: d => { S.v.b = d.b; S.v.filter = 'all'; go('bldg'); },
   filter: d => { S.v.filter = d.f; go('bldg', true); },
+  rper: d => { S.v.rp = d.p; go('home', true); },
+  rview: () => previewPeriod(),
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },

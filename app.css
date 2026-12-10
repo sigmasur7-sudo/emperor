@@ -518,3 +518,23 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .qa .badge{top:-5px;right:-5px;left:auto}
 .dash{gap:10px}
 .dash .hero2{padding:14px 16px}
+
+/* التقارير والإنجازات بالرئيسية */
+.hr-card{background:#fff;border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 10px 26px rgba(59,38,103,.08)}
+.hr-head{background:linear-gradient(140deg,var(--acc) 0%,var(--acc2) 100%);color:#fff;padding:16px 18px;display:flex;align-items:center;gap:12px}
+.hr-head h2{margin:0;font-size:17px;font-weight:800;flex:1;min-width:0}
+.hr-ico{width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex:none}
+.hr-body{padding:14px;display:flex;flex-direction:column;gap:12px;background:#F6F5FA}
+.hr-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hr-tile{border:1.5px solid transparent;background:var(--p2);border-radius:20px;padding:14px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;color:var(--acc);font:inherit;min-width:0}
+.hr-tile.on{border-color:var(--acc);background:#E2D4F5;box-shadow:0 0 0 2px rgba(59,38,103,.12)}
+.hr-tile b{font-size:15px;font-weight:800}
+.hr-tile > span:last-child{font-size:11px;color:var(--mute)}
+.hr-tile-ico{width:44px;height:44px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center}
+.hr-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#fff;border-radius:18px;padding:10px 6px}
+.hr-sum div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}
+.hr-sum b{font-size:18px;color:var(--acc);font-weight:800}
+.hr-sum span{font-size:10.5px;color:var(--mute);line-height:1.3}
+.hr-go{border:0;border-radius:18px;background:var(--acc);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;width:100%}
+.hr-go span{flex:1;text-align:start}
+.hr-go svg{color:#fff}

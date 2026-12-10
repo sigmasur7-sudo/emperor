@@ -342,7 +342,16 @@ async function genPdf(id) {
     document.body.appendChild(host);
     const ref = (S.apts[id] || {}).approvalRef || id;
     const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    await Promise.race([new Promise((res, rej) => doc.html(host, { margin: [12, 10, 12, 10], autoPaging: 'text', width: 190, windowWidth: 794, html2canvas: { scale: 1, useCORS: true }, callback: d => { deliverPdf(d, `${ref}.pdf`).then(res, rej); } })), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 90000))]);
+    const canvas = await window.html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 });
+    const m = 10, imgW = 210 - 2 * m, pxPerMm = canvas.width / imgW, sliceH = Math.floor((297 - 2 * m) * pxPerMm);
+    for (let y = 0, first = true; y < canvas.height; y += sliceH, first = false) {
+      const h = Math.min(sliceH, canvas.height - y);
+      const part = document.createElement('canvas'); part.width = canvas.width; part.height = h;
+      part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+      if (!first) doc.addPage();
+      doc.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, imgW, h / pxPerMm);
+    }
+    await deliverPdf(doc, `${ref}.pdf`);
   } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
   finally { if (host) host.remove(); }
 }

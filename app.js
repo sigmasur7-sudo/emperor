@@ -337,12 +337,16 @@ function render() {
 function go(n, keep) { S.v.n = n; S._keep = !!keep; render(); if (!keep) window.scrollTo(0, 0); }
 
 /* ---------- النوافذ ---------- */
-function openSheet(html) {
-  sheet.innerHTML = `<div class="scrim" data-a="close"></div><div class="sh" role="dialog" aria-modal="true">${html}</div>`;
+function openSheet(html, cls = '') {
+  if (!document.body.classList.contains('lock')) { S.scrollY = window.scrollY; document.body.style.top = -S.scrollY + 'px'; document.body.classList.add('lock'); }
+  sheet.innerHTML = `<div class="scrim" data-a="close"></div><div class="sh ${cls}" role="dialog" aria-modal="true">${html}</div>`;
   sheet.classList.add('show');
   hydrate(sheet);
 }
-function closeSheet() { sheet.classList.remove('show'); sheet.innerHTML = ''; S.sheet = null; }
+function closeSheet() {
+  sheet.classList.remove('show'); sheet.innerHTML = ''; S.sheet = null;
+  if (document.body.classList.contains('lock')) { document.body.classList.remove('lock'); document.body.style.top = ''; window.scrollTo(0, S.scrollY || 0); }
+}
 function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
   const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input type="datetime-local" id="remind"></label></div>` : '';
@@ -455,7 +459,7 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
-  notifs: () => openSheet(`<h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span><div class="card" style="box-shadow:none;padding:4px 14px">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="row"><button class="btn pri grow" data-a="close">إغلاق</button></div>`),
+  notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },

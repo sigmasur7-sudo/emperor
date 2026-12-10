@@ -394,7 +394,9 @@ const A = {
     const id = S.v.apt;
     noteSheet('تسجيل ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, false, (text, photos) => {
       const sid = safeId(id + '_' + d.it + '_' + now());
+      S.v.open = -1; S._keep = true;
       saveSnag({ id: sid, apt: id, it: d.it, text, photos, status: 'open', at: now(), src: 'eng', by: S.uid });
+      S._keep = true;
       saveApt(id, c => setRes(c, d.it, 'fail'));
     });
   },
@@ -433,7 +435,7 @@ const A = {
   fok: d => { const id = S.v.apt, dr = draftOf(id); if (dr[d.it] && dr[d.it].v === 'ok') delete dr[d.it]; else dr[d.it] = { v: 'ok' }; saveDraft(); go('apt', true); },
   ffail: d => {
     const id = S.v.apt, dr = draftOf(id), cur = dr[d.it];
-    noteSheet('رفع ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, true, (text, photos) => { dr[d.it] = { v: 'fail', text, photos }; saveDraft(); go('apt', true); }, cur && cur.text);
+    noteSheet('رفع ملاحظة', `${esc(lbl(id))} · ${esc(IT[d.it].ar)}`, true, (text, photos) => { dr[d.it] = { v: 'fail', text, photos }; saveDraft(); S.v.open = -1; go('apt', true); }, cur && cur.text);
   },
   fsend: () => {
     if (S.busy) return;

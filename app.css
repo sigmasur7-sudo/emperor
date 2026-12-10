@@ -486,3 +486,12 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .bld-stick .bhead{border-radius:0 0 26px 26px;background:#3B2667;background-image:linear-gradient(140deg,#2E1C5C 0%,#4A2C8C 60%,#7356B8 100%)}
 .bld-stick .pills{background:var(--bg)}
 .bld-wrap{margin-top:0;padding-top:14px}
+
+/* الاستلام النهائي: ملخص، ومتطلبات قبل الاعتماد */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sum div{background:var(--p2);border-radius:14px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.sum b{font-size:18px;color:var(--acc);direction:ltr}
+.sum span{font-size:11px;color:var(--mute)}
+.reqs{background:#fff;border:1px solid var(--wnbd);background:var(--wnbg);color:var(--wn);border-radius:16px;padding:10px 12px;font-size:13px;pointer-events:auto}
+.reqs ul{margin:6px 0 0;padding-inline-start:18px}
+.apfoot .row{align-items:center}

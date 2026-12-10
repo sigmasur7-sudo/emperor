@@ -23,6 +23,8 @@ service cloud.firestore {
       allow create: if isFore() && request.resource.data.by == request.auth.uid && !('rv' in request.resource.data);
       allow update, delete: if isEng();
     }
+    // سجل التعديلات: المهندس يضيف بس، وما يكدر يعدّل أو يحذف
+    match /audit/{id} { allow read, create: if isEng(); allow update, delete: if false; }
     // الصور (مضغوطة، أقل من 1 ميغا)
     match /photos/{id} {
       allow read: if member();

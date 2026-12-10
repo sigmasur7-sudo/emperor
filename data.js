@@ -60,3 +60,4 @@ export async function getPhoto(id) {
   const s = await getDoc(doc(db, 'photos', id));
   return s.exists() ? s.data().data : null;
 }
+export const addAudit = entry => addDoc(collection(db, 'audit'), entry);

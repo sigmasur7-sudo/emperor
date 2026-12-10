@@ -277,6 +277,69 @@ const SEC_KIND = [0, 1, 2, 3, 4, 4, 4, 5, 5, 5];
 const secIco = (si, size = 20) => sv(size, SEC_P[SEC_KIND[si]]);
 const apArt = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
 const chevL = sv(20, '<path d="M15 18l-6-6 6-6"/>');
+function aptReqs(id) {
+  const inf = aptInfo(id), sn = snagsOf(id), out = [];
+  if (TOTAL - inf.done > 0) out.push(`بقي ${TOTAL - inf.done} بند غير مفحوص`);
+  if (inf.failN > 0) out.push(`${inf.failN} بند غير مطابق`);
+  const openN = sn.filter(s => s.status === 'open').length, fixN = sn.filter(s => s.status === 'fixed').length;
+  if (openN > 0) out.push(`${openN} ملاحظة بانتظار الإصلاح`);
+  if (fixN > 0) out.push(`${fixN} ملاحظة بانتظار إغلاق المهندس بعد إعادة الفحص`);
+  return out;
+}
+function apFoot(id, inf, can, reqs) {
+  if (inf.approved) return `<div class="foot apfoot"><div class="row"><button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn" data-a="pdf">تقرير PDF</button></div><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button></div>`;
+  if (can) return `<div class="foot apfoot"><button class="btn pri grow" data-a="approve">اعتماد الاستلام النهائي</button></div>`;
+  return `<div class="foot apfoot"><div class="reqs"><b>لا يمكن الاعتماد بعد. المتبقي:</b><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul></div></div>`;
+}
+const refOf = id => 'EH-' + apLbl(id).replace(/-/g, '') + '-' + Date.now().toString(36).toUpperCase();
+function lockedFor(a, d) {
+  const apt = (a === 'eok' || a === 'efail') ? S.v.apt : ((S.snags[d.id] || {}).apt);
+  const x = S.apts[apt];
+  if (x && x.approved) { toast('الشقة معتمدة. ألغِ الاعتماد أولاً لتعديل النتائج'); return true; }
+  return false;
+}
+const LOCK_ACT = /^(eok|efail|sfix|sopen|sclose)$/;
+function reportHtml(id) {
+  const a = S.apts[id] || {}, inf = aptInfo(id), sn = snagsOf(id).slice().sort((x, y) => (x.at || 0) - (y.at || 0));
+  const [b, f, ap] = String(id).split('-');
+  const ref = a.approvalRef || '—';
+  const mark = v => v === 'ok' ? '✓' : v === 'fail' ? '✗' : '—';
+  const secs = SECS.map(sec => `<tr class="sh"><td colspan="3">${esc(sec.ar)}</td></tr>` + sec.items.map(x => `<tr><td>${mark((inf.res || {})[x.id])}</td><td>${esc(x.ar)}</td><td class="en">${esc(x.en)}</td></tr>`).join('')).join('');
+  const closed = sn.filter(s => s.status === 'closed').length, fixed = sn.filter(s => s.status === 'fixed').length, open = sn.filter(s => s.status === 'open').length;
+  const st = { open: 'بانتظار الإصلاح', fixed: 'بانتظار إغلاق المهندس', closed: 'مغلقة' };
+  const notes = sn.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(IT[s.it] ? IT[s.it].ar : s.it)}</td><td>${esc(s.text)}</td><td>${st[s.status] || ''}</td><td>${fDT(s.at)}</td><td>${s.closedAt ? fDT(s.closedAt) : '—'}</td></tr>`).join('');
+  return `<div class="rp-h"><div><h1>تقرير الاستلام النهائي</h1><span>EMPEROR HILLS</span></div><div class="rp-ref">رقم مرجعي: <span class="en">${esc(ref)}</span></div></div>
+  <table class="rp-t"><tr><th>البناية</th><td>${esc(b)}</td><th>الطابق</th><td>${esc(f)}</td><th>الشقة</th><td>${esc(ap)}</td></tr></table>
+  <h2>نتائج الفحص (${inf.done} / ${TOTAL})</h2>
+  <table class="rp-t"><tbody>${secs}</tbody></table>
+  <h2>الملاحظات: ${sn.length} (مغلقة ${closed} · بانتظار الإغلاق ${fixed} · مفتوحة ${open})</h2>
+  ${sn.length ? `<table class="rp-t"><tr><th>#</th><th>البند</th><th>الوصف</th><th>الحالة</th><th>تاريخ التسجيل</th><th>تاريخ الإغلاق</th></tr>${notes}</table>` : '<p>ما فيه ملاحظات</p>'}
+  <h2>الاعتماد</h2>
+  <table class="rp-t"><tr><th>المهندس</th><td>${esc(a.approvedByName || '')}</td></tr><tr><th>الإيميل</th><td class="en">${esc(a.approvedByEmail || '')}</td></tr><tr><th>تاريخ ووقت الاعتماد</th><td>${a.approvedAt ? fDT(a.approvedAt) : ''}</td></tr><tr><th>الرقم المرجعي</th><td class="en">${esc(ref)}</td></tr></table>
+  <div class="rp-sig">${a.sig ? `<img src="${a.sig}" alt="توقيع المهندس">` : ''}<span>توقيع المهندس</span></div>`;
+}
+const REPORT_CSS = `.rp-h{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3B2667;padding-bottom:10px;margin-bottom:12px}h1{font-size:20px;margin:0;color:#3B2667}h2{font-size:14px;color:#3B2667;margin:14px 0 6px}.rp-t{width:100%;border-collapse:collapse;font-size:11px}.rp-t th,.rp-t td{border:1px solid #E3E0EA;padding:5px 6px;text-align:right;vertical-align:top}.rp-t th{background:#F4F1FA}.sh td{background:#EEE8F8;font-weight:700}.en{direction:ltr;text-align:left}.rp-sig{margin-top:16px;text-align:left}.rp-sig img{height:90px;display:block;border:1px solid #E3E0EA;border-radius:8px;margin-bottom:4px}.rp-ref{font-size:12px;font-weight:700}`;
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+async function genPdf(id) {
+  let host = null;
+  toast('جاري تجهيز التقرير…');
+  try {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;direction:rtl;padding:28px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:12px';
+    host.innerHTML = `<style>${REPORT_CSS}</style>` + reportHtml(id);
+    document.body.appendChild(host);
+    const ref = (S.apts[id] || {}).approvalRef || id;
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    await new Promise((res, rej) => doc.html(host, { margin: [12, 10, 12, 10], autoPaging: 'text', width: 190, windowWidth: 794, html2canvas: { scale: 1, useCORS: true }, callback: d => { try { d.save(`${ref}.pdf`); res(); } catch (e) { rej(e); } } }));
+  } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
+  finally { if (host) host.remove(); }
+}
+function pdfAsk(id) {
+  S.pdfId = id;
+  openSheet(`<h3>هل تريد إصدار تقرير PDF؟</h3><span class="mute">تم حفظ الاعتماد والتوقيع. تقدر تطلع التقرير لاحقاً من صفحة الشقة.</span><div class="row acts"><button class="btn pri grow" data-a="pdfyes">نعم</button><button class="btn" data-a="close">لا</button></div>`);
+}
 function vApt() {
   const id = S.v.apt, inf = aptInfo(id);
   const sn = snagsOf(id).filter(s => s.status !== 'closed');
@@ -291,7 +354,7 @@ function vApt() {
     const sp = Math.round(dn / n * 100), bc = st[1] === 'c-ok' ? 'var(--ok)' : st[1] === 'c-wn' ? 'var(--wn)' : 'var(--acc)';
     return `<button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>`;
   }).join('');
-  const can = inf.done === TOTAL && inf.failN === 0 && inf.open === 0;
+  const reqs = inf.approved ? [] : aptReqs(id), can = reqs.length === 0;
   return `<div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div>
   <div class="bwrap" style="padding-bottom:190px">${staleNote()}
     ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
@@ -304,7 +367,7 @@ function vApt() {
     <div class="h2"><h2>أقسام الشقة (${SECS.length})</h2></div>
     <div class="sclist">${cards}</div>
   </div>
-  <div class="foot apfoot">${inf.approved ? `<button class="btn ok grow" disabled>تم الاستلام النهائي ✓</button><button class="btn bad" data-a="unapprove">إلغاء الاعتماد</button>` : `<button class="btn pri grow" data-a="approve" ${can ? '' : 'disabled'}>اعتماد الاستلام النهائي</button>`}</div>`;
+  ${apFoot(id, inf, can, reqs)}`;
 }
 function vSec() {
   const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;
@@ -560,6 +623,15 @@ sheet.addEventListener('click', async e => {
     const fn = s.onSave; closeSheet(() => fn(s.photos.slice())); return;
   }
   if (a === 'mdel') { S.sheet.photos.splice(+t.dataset.i, 1); drawPh(); return; }
+  if (a === 'tosig') {
+    const id = S.v.apt;
+    if (aptReqs(id).length) { toast('تغيّرت حالة الشقة. راجع المتطلبات'); return; }
+    S.sheet = { onSave: sig => { const at = now(), by = (S.me && S.me.name) || '', ref = refOf(id); saveApt(id, c => { c.approved = true; c.approvedAt = at; c.approvedBy = S.uid; c.approvedByName = by; c.approvedByEmail = S.email; c.approvalRef = ref; c.sig = sig; }); pdfAsk(id); } };
+    openSheet(`<h3>توقيع المهندس</h3><span class="mute lat">${esc(lbl(id))} · ${esc(apLbl(id))}</span><span class="mute">${esc((S.me && S.me.name) || '')} · ${esc(S.email)} · ${fDT(now())}</span><div class="sigbox"><canvas id="sig" width="600" height="240"></canvas></div><div class="row"><button class="lnk" data-a="sigclr">مسح التوقيع</button></div><div class="row"><button class="btn pri grow" id="sigbtn" data-a="sigsave" disabled>اعتماد</button><button class="btn" data-a="close">إلغاء</button></div>`);
+    initSig();
+    return;
+  }
+  if (a === 'pdfyes') { const id = S.pdfId; closeSheet(() => genPdf(id)); return; }
   if (a === 'close') return closeSheet();
   if (a === 'logout') { closeSheet(); return D.logout(); }
   if (a === 'ssave') {
@@ -649,15 +721,16 @@ const A = {
     }, undefined, true);
   },
   approve: () => {
-    const id = S.v.apt;
-    S.sheet = { onSave: sig => saveApt(id, c => { c.approved = true; c.approvedAt = now(); c.sig = sig; }) };
-    openSheet(`<h3>اعتماد الاستلام النهائي</h3><span class="mute lat">${esc(lbl(id))}</span><span class="mute">وقّع داخل المربع ثم اضغط اعتماد.</span>
-    <div class="sigbox"><canvas id="sig" width="600" height="240"></canvas></div>
-    <div class="row"><button class="lnk" data-a="sigclr">مسح التوقيع</button></div>
-    <div class="row"><button class="btn pri grow" id="sigbtn" data-a="sigsave" disabled>اعتماد</button><button class="btn" data-a="close">إلغاء</button></div>`);
-    initSig();
+    const id = S.v.apt, reqs = aptReqs(id);
+    if (reqs.length) { openSheet(`<h3>لا يمكن الاعتماد بعد</h3><span class="mute">المتطلبات المتبقية:</span><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul><div class="row acts"><button class="btn" data-a="close">حسناً</button></div>`); return; }
+    const inf = aptInfo(id), sn = snagsOf(id), closed = sn.filter(s => s.status === 'closed').length;
+    openSheet(`<h3>ملخص الاستلام النهائي</h3><span class="mute lat">${esc(lbl(id))} · ${esc(apLbl(id))}</span>
+    <div class="sum"><div><b>${inf.done} / ${TOTAL}</b><span>بند مفحوص</span></div><div><b>${closed}</b><span>ملاحظة مغلقة</span></div><div><b>${sn.length - closed}</b><span>ملاحظة متبقية</span></div></div>
+    <span class="mute">المهندس: ${esc((S.me && S.me.name) || '')} · ${esc(S.email)}</span>
+    <div class="row acts"><button class="btn pri grow" data-a="tosig">متابعة للتوقيع</button><button class="btn" data-a="close">إلغاء</button></div>`);
   },
-  unapprove: () => { const id = S.v.apt; confirmSheet('إلغاء الاعتماد', 'الشقة ترجع غير مكتملة لحد ما تعتمدها مرة ثانية.', 'إلغاء الاعتماد', () => saveApt(id, c => { c.approved = false; })); },
+  pdf: () => { genPdf(S.v.apt); },
+  unapprove: () => { const id = S.v.apt; confirmSheet('إلغاء الاعتماد', 'الشقة ترجع غير معتمدة. الإلغاء يتسجل في سجل التعديلات باسمك والوقت.', 'إلغاء الاعتماد', () => { const a = S.apts[id] || {}; D.addAudit({ type: 'unapprove', apt: id, ref: a.approvalRef || '', by: S.uid, byName: (S.me && S.me.name) || '', email: S.email, at: now() }).catch(fail); saveApt(id, c => { c.approved = false; c.unapprovedAt = now(); c.unapprovedBy = S.uid; }); }); },
   sfix: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'fixed', fixedAt: now() }); },
   sopen: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'open' }); },
   sclose: d => {
@@ -705,6 +778,7 @@ app.addEventListener('click', e => {
   const t = e.target.closest('[data-a]'); if (!t || t.disabled) return;
   const f = A[t.dataset.a]; if (!f) return;
   if (ENG_ONLY.test(t.dataset.a) && S.role !== 'eng') return;
+  if (LOCK_ACT.test(t.dataset.a) && lockedFor(t.dataset.a, t.dataset)) return;
   f(t.dataset);
 });
 app.addEventListener('submit', async e => {

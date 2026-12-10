@@ -168,33 +168,48 @@ function vHome() {
   const so = sn.filter(s => s.status === 'open').length, sf = sn.filter(s => s.status === 'fixed').length, sc = sn.filter(s => s.status === 'closed').length;
   const nn = newSubs().length, pu = pendingUsers().length;
   const bs = B.map(b => [b, bInfo(b)]);
+  const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = {
+    check: sv(22, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
+    wrench: sv(22, '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+    search: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="11" cy="11" r="3"/><path d="M13.3 13.3L16 16"/>'),
+    alert: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v5M12 16h.01"/>'),
+    lock: sv(22, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>')
+  };
   const alerts = (pu ? `<button class="note c-p" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب بانتظار موافقتك</b></span>${ic.chev}</button>` : '')
     + (nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
+  const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'لوحة متابعة المشروع',
-    right: `<button class="ib" data-a="notifs" data-tip="الإشعارات: آخر النشاطات" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="القائمة">${ic.menu}</button>` }) +
+    right: `<button class="ib" data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="المساعدة">${ic.menu}</button>` }) +
   `<div class="wrap">${staleNote()}${alerts}
-  <div class="hero">
-    <div class="hero-top">${ring(pct, 96, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
-      <div class="grow"><div class="hl">نسبة الإنجاز النهائي للمشروع</div><div class="hb">${t.done} <span>من ${all} شقة معتمدة</span></div><div class="hs">النسبة = الشقق المعتمدة ÷ إجمالي الشقق. الشقة تُعتمد بعد فحص بنودها وإغلاق ملاحظاتها والتوقيع.</div></div>
+  <section class="hero2">${art}
+    <div class="hero2-txt">
+      <span class="hl">نسبة الإنجاز للمشروع</span>
+      <div class="hb">${t.done} <span>من ${all} شقة مكتملة</span></div>
+      <p class="hs">النسبة = الشقق المعتمدة ÷ إجمالي الشقق. الشقة تُعتمد بعد فحص بنودها وإغلاق ملاحظاتها والتوقيع.</p>
+    </div>
+    ${ring(pct, 92, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
+  </section>
+  <div class="h2"><h2>الشقق</h2></div>
+  <div class="tiles big">
+    <div class="tile s-done"><span class="tic">${I.check}</span><b>${t.done}</b><span>مكتملة</span></div>
+    <div class="tile s-snag"><span class="tic">${I.wrench}</span><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
+    <div class="tile s-pend"><span class="tic">${I.search}</span><b>${t.pend}</b><span>بانتظار الفحص</span></div>
+  </div>
+  <div class="h2"><button class="lnk pill" data-a="go" data-n="snags">عرض الكل</button><h2>ملاحظات الأولوية</h2></div>
+  <div class="card">${prioList(sn)}</div>
+  <div class="cols">
+    <div class="col-n">
+      <div class="h2 sm"><h2>الملاحظات</h2></div>
+      <button class="nstat s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
+      <button class="nstat s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
+      <button class="nstat s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
+    </div>
+    <div class="col-b">
+      <div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">الكل</button><h2>ملخص البنايات</h2></div>
+      ${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bsr" data-a="bldg" data-b="${b}"><span class="bsr-code">${b}</span><span class="bsr-mid"><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span></span><span class="bsr-p">${p}%</span></button>`; }).join('')}
     </div>
   </div>
-  <div class="h2"><h2>الشقق</h2></div>
-  <div class="tiles">
-    <div class="tile s-done"><b>${t.done}</b><span>مكتملة</span></div>
-    <div class="tile s-snag"><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
-    <div class="tile s-pend"><b>${t.pend}</b><span>بانتظار الفحص</span></div>
-  </div>
-  <div class="h2"><h2>ملاحظات الأولوية</h2></div>
-  <div class="card">${prioList(sn)}</div>
-  <div class="h2"><h2>الملاحظات</h2><button class="lnk" data-a="go" data-n="snags">عرض الكل</button></div>
-  <div class="tiles">
-    <button class="tile s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
-    <button class="tile s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
-    <button class="tile s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
-  </div>
-  <div class="h2"><h2>ملخص البنايات</h2><button class="lnk" data-a="go" data-n="blds">كل البنايات</button></div>
-  <div class="bsum">${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bmini" data-a="bldg" data-b="${b}"><b>${b}</b><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span><span>${p}% مكتملة</span></button>`; }).join('')}</div>
-
   </div>`;
 }
 

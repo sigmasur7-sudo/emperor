@@ -1,0 +1,22 @@
+name: Storage usage (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install reader
+        run: npm i --no-save --no-package-lock firebase-admin@12
+      - name: Count photos and size
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node scripts/storage-usage.mjs

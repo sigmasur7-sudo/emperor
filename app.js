@@ -119,14 +119,14 @@ function checkReminders() {
   }
   if (changed) { try { localStorage.setItem('emp_rem', JSON.stringify(seen.slice(-300))); } catch (e) {} }
 }
-function recentActs() {
+function recentActs(n = 5) {
   const ev = [];
   for (const s of Object.values(S.snags)) if (IT[s.it]) {
     const t = s.status === 'closed' ? 'أُغلقت ملاحظة' : s.status === 'fixed' ? 'تم إصلاح ملاحظة' : 'سُجّلت ملاحظة';
     ev.push({ at: s.closedAt || s.fixedAt || s.at, t, d: lbl(s.apt) + ' · ' + IT[s.it].ar });
   }
   for (const a of Object.values(S.apts)) if (a.approved && a.approvedAt) ev.push({ at: a.approvedAt, t: 'اعتماد استلام نهائي', d: lbl(a.id) });
-  return ev.sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 5);
+  return ev.sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, n);
 }
 function vBlds() {
   const bs = B.map(b => [b, bInfo(b)]);
@@ -144,7 +144,7 @@ function vHome() {
   const alerts = (pu ? `<button class="note c-p" data-a="go" data-n="users"><span class="grow"><b>${pu} حساب بانتظار موافقتك</b></span>${ic.chev}</button>` : '')
     + (nn ? `<button class="note c-wn" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   return header({ title: esc((S.me && S.me.name) || 'المهندس'), sub: 'لوحة متابعة المشروع',
-    right: `<button class="ib" data-a="go" data-n="review" data-tip="تحديثات الفورمن: تحديثات بانتظار اعتمادك" aria-label="تحديثات الفورمن">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="القائمة">${ic.menu}</button>` }) +
+    right: `<button class="ib" data-a="notifs" data-tip="الإشعارات: آخر النشاطات" aria-label="الإشعارات">${nn ? `<span class="badge">${nn}</span>` : ''}${ic.bell}</button><button class="ib" data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها" aria-label="الحسابات">${pu ? `<span class="badge">${pu}</span>` : ''}${ic.users}</button><button class="ib" data-a="menu" data-tip="المساعدة وتسجيل الخروج" aria-label="القائمة">${ic.menu}</button>` }) +
   `<div class="wrap">${staleNote()}${alerts}
   <div class="hero">
     <div class="hero-top">${ring(pct, 96, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
@@ -166,8 +166,7 @@ function vHome() {
   </div>
   <div class="h2"><h2>ملخص البنايات</h2><button class="lnk" data-a="go" data-n="blds">كل البنايات</button></div>
   <div class="bsum">${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bmini" data-a="bldg" data-b="${b}"><b>${b}</b><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span><span>${p}% مكتملة</span></button>`; }).join('')}</div>
-  <div class="h2"><h2>آخر النشاطات</h2></div>
-  <div class="card">${recentActs().map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div>
+
   </div>`;
 }
 
@@ -456,6 +455,7 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
+  notifs: () => openSheet(`<h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span><div class="card" style="box-shadow:none;padding:4px 14px">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="row"><button class="btn pri grow" data-a="close">إغلاق</button></div>`),
   pview: d => { const s = S.snags[d.id]; if (!s) return; S.v.st = s.status === 'fixed' ? 'fixed' : 'open'; S.v.sb = 'all'; S.v.np = d.id; go('snags'); },
   sprev: d => { S.v.np = S.v.np === d.id ? null : d.id; go(S.v.n, true); },
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },

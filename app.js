@@ -264,7 +264,7 @@ function hydrate(root) {
   });
 }
 
-function apLbl(id) { const [b, f, a] = String(id).split('-'); return b + '-' + f + String(a || '').padStart(2, '0'); }
+function apLbl(id) { const [b, f, a] = String(id).split('-'); return b + '-' + f + '-' + String(a || '').padStart(2, '0'); }
 const SEC_P = [
   '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   '<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z"/>',

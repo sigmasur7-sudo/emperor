@@ -159,3 +159,16 @@ input,textarea{font-family:inherit}
 .snagc{cursor:pointer}
 .bcode{font-size:20px}
 .bcard b{font-size:17px;font-weight:800}
+
+/* ألوان الشقق الثابتة وأرقام واضحة */
+.cell{height:60px;font-size:22px;font-weight:800;border:1.5px solid transparent}
+.cell.s-done{background:#DDF3E7;color:#1F7A4D;border-color:#BFE6D2}
+.cell.s-snag{background:#FFEDC7;color:#8A4204;border-color:#F5DDA8}
+.cell.s-pend{background:#E7E4EE;color:#4F4A5C;border-color:#D2CEDD}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink);padding:0 4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.d-done{background:#1F7A4D}
+.d-snag{background:#E0A23A}
+.d-pend{background:#8F8AA0}
+.tile{cursor:pointer;font:inherit;text-align:right}

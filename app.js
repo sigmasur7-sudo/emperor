@@ -148,7 +148,6 @@ function vBldg() {
   }
   return header({ title: `البناية ${b}`, sub: `${FL} طابق · ${FL * AP} شقة`, back: 'blds' }) +
   `<div class="wrap">${staleNote()}
-    <div class="seg">${B.map(x => `<button class="${x === b ? 'on' : ''}" data-a="bldg" data-b="${x}">${x}</button>`).join('')}</div>
     <div class="tiles">${[['done', 'مكتملة', i.done, 'var(--ok)'], ['snag', 'بيها ملاحظات', i.snag, 'var(--wn)'], ['pend', 'غير مستلمة', i.pend, 'var(--acc)']].map(([k, l, n, c]) => `<button class="tile ${f === k ? 'sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><b style="color:${c}">${n}</b><span>${l}</span></button>`).join('')}</div>
     <div class="pills">${[['all', 'الكل'], ['done', 'مكتملة'], ['snag', 'بيها ملاحظات'], ['pend', 'غير مستلمة']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('')}</div>
     <div class="legend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-snag"></i>بها ملاحظات</span><span><i class="dot d-pend"></i>غير مستلمة</span></div>

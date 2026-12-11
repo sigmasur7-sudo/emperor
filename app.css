@@ -662,3 +662,4 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .qa-ico svg{width:17px;height:17px}
 .dash .qa-l{font-size:13px;font-weight:700;white-space:nowrap}
 .dash .qa .badge{top:-5px;left:-5px}
+.dash .qa .badge{top:-6px;right:-6px;left:auto;min-width:18px;height:18px;padding:0 4px;font-size:10px;border:2px solid #fff;box-sizing:border-box;line-height:1}

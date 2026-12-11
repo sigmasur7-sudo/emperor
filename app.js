@@ -803,7 +803,6 @@ function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   openSheet(`<h3>${title}</h3><span class="mute">${sub}</span>${pick}<label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
   <span class="mute">المرفقات (كل صورة أو فيديو يرتبط بهذه الملاحظة فقط)</span><div class="thumbs" id="ph"></div>
   <div class="row"><label class="upl">${ic.list}إضافة صورة<input type="file" accept="image/*" multiple data-up="1"></label><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label></div>
-  <div class="row"><label class="upl">إضافة فيديو<input type="file" accept="video/*" data-up="1"></label></div>
   <div class="row acts"><button class="btn pri grow" data-a="ssave">حفظ</button><button class="btn" data-a="close">إلغاء</button></div>`);
 }
 function drawPh() { const el = document.getElementById('ph'); if (!el || !S.sheet) return; el.innerHTML = S.sheet.photos.map((x, i) => { const src = S.photos[x] || ''; const media = src.startsWith('data:video') ? `<video src="${src}" muted playsinline></video>` : `<img src="${src}" alt="مرفق">`; return `<div class="mprev">${media}<button type="button" class="mdel" data-a="mdel" data-i="${i}" aria-label="حذف المرفق">×</button></div>`; }).join('') + (S.sheet.uploading ? `<span class="mute">جاري التجهيز (${S.sheet.uploading})…</span>` : ''); }

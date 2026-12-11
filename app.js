@@ -184,40 +184,39 @@ function vHome() {
     + (nn ? `<button class="note c-wn dash-alert" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   const who = esc((S.me && S.me.name) || 'المهندس');
-  const menuIco = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-  const top = `<header class="hx"><div class="hx-bar"><button class="hx-ib" data-a="menu" aria-label="القائمة">${menuIco}</button><div class="hx-logo"><img src="assets/logo-full.png" alt="Emperor Hills"></div><button class="hx-ib" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="badge">${nn}</span>` : ''}</button></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-building.png" alt="مباني مجمع Emperor Hills"></header>`;
+  const personIco = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
+  const top = `<header class="hx"><div class="hx-bar"><div class="hx-logo"><img src="assets/logo-full.png" alt="Emperor Hills"></div><div class="hx-acts"><button class="hx-ib" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="badge">${nn}</span>` : ''}</button><button class="hx-ib" data-a="menu" aria-label="الحساب">${personIco}</button></div></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
   const qa = [
-    { l: 'المساعدة', ico: I.help, n: 0, a: 'data-a="menu" data-tip="المساعدة وتسجيل الخروج"' },
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
     { l: 'التنبيهات', ico: ic.bell, n: nn, a: 'data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن"' },
     { l: 'الأولوية', ico: ic.flag, n: prioN, a: 'data-a="go" data-n="prio" data-tip="ملاحظات الأولوية"' }
   ].map(q => `<button class="qa" ${q.a} aria-label="${q.l}"><span class="qa-ico">${q.ico}</span><span class="qa-l">${q.l}</span>${q.n ? `<span class="badge">${q.n}</span>` : ''}</button>`).join('');
+  const bRows = bs.map(([b, i]) => {
+    const p = Math.round(i.done / (FL * AP) * 100);
+    const closed = sn.filter(x => String(x.apt || '').startsWith(b + '-') && x.status === 'closed').length;
+    const pos = b === 'C2' ? '0% 50%' : b === 'C4' ? '50% 50%' : '100% 50%';
+    return `<button class="bx" data-a="bldg" data-b="${b}"><span class="bx-top"><span class="bx-img" style="background-position:${pos}"></span><span class="bx-main"><b>${b}</b><span>عدد الشقق: ${FL * AP}</span></span><span class="bx-p">${p}%</span></span><span class="bar bx-bar"><i style="width:${p}%"></i></span><span class="bx-chips"><span class="bxc c-cl"><small>مغلقة</small><b>${closed}</b></span><span class="bxc c-pv"><small>بانتظار الفحص</small><b>${i.pend}</b></span><span class="bxc c-sn"><small>بانتظار الإصلاح</small><b>${i.snag}</b></span></span></button>`;
+  }).join('');
   return `<div class="wrap dash">${staleNote()}${top}<div class="qa-row">${qa}</div>${alerts}
-  <section class="hero2">${art}
+  <section class="hero2">
     <div class="hero2-txt">
-      <span class="hl">نسبة الإنجاز للمشروع</span>
-      <div class="hb">${pct}%</div>
-      <p class="hs">${t.done} من ${all} شقة معتمدة</p>
+      <span class="hl">نسبة الإنجاز العام للمشروع</span>
+      <span class="bar hbar"><i style="width:${pct}%"></i></span>
     </div>
     ${ring(pct, 72, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
+    <div class="hchip"><b>${t.done} من ${all}</b><span>شقة مكتملة</span></div>
   </section>
   <div class="tiles big">
-    <div class="tile s-done"><span class="tic">${I.check}</span><b>${t.done}</b><span>مكتملة</span></div>
-    <div class="tile s-snag"><span class="tic">${I.wrench}</span><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
     <div class="tile s-pend"><span class="tic">${I.search}</span><b>${t.pend}</b><span>بانتظار الفحص</span></div>
+    <div class="tile s-snag"><span class="tic">${I.wrench}</span><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
+    <div class="tile s-done"><span class="tic">${I.check}</span><b>${t.done}</b><span>مكتملة</span></div>
   </div>
-  <div class="cols">
-    <div class="col-n">
-      <div class="h2 sm"><h2>الملاحظات</h2></div>
-      <button class="nstat s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
-      <button class="nstat s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
-      <button class="nstat s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
-    </div>
-    <div class="col-b">
-      <div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">الكل</button><h2>ملخص البنايات</h2></div>
-      ${bs.map(([b, i]) => { const p = Math.round(i.done / (FL * AP) * 100); return `<button class="bsr" data-a="bldg" data-b="${b}"><span class="bsr-code">${b}</span><span class="bsr-mid"><span class="bar"><i style="width:${p}%;background:var(--ok)"></i></span></span><span class="bsr-p">${p}%</span></button>`; }).join('')}
-    </div>
-  </div>
+  <div class="bsec"><div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">عرض الكل</button><h2>بيانات الأبنية</h2></div>${bRows}</div>
+  <div class="bsec"><div class="h2 sm"><h2>الملاحظات</h2></div><div class="nrow">
+    <button class="nstat s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
+    <button class="nstat s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
+    <button class="nstat s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
+  </div></div>
   ${homeReports()}
   </div>`;
 }

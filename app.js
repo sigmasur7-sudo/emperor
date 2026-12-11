@@ -203,7 +203,7 @@ function vHome() {
       <span class="hl">نسبة الإنجاز العام للمشروع</span>
       <span class="bar hbar"><i style="width:${pct}%"></i></span>
     </div>
-    ${ring(pct, 72, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
+    ${ring(pct, 60, 'rgba(255,255,255,.22)', '#fff', pct + '%', '#fff')}
     <div class="hchip"><b>${t.done} من ${all}</b><span>شقة مكتملة</span></div>
   </section>
   <div class="tiles big">
@@ -510,6 +510,15 @@ function periodBlocks(p) {
   const notes = `<div class="rp-sec"><h3>3. الملاحظات المغلقة</h3>${d.closed.length ? `<table class="rp-t"><tr><th>الشقة</th><th>البند</th><th>تاريخ الإغلاق</th><th>أغلقها</th></tr>${d.closed.slice(0, 200).map(s => `<tr><td>${esc(lbl(s.apt))}</td><td>${esc((IT[s.it] && IT[s.it].ar) || '')}</td><td>${fDT(s.closedAt)}</td><td>${esc(s.closedByName || '')}</td></tr>`).join('')}</table>` : '<p>ماكو ملاحظات مغلقة بهذي الفترة</p>'}</div>`;
   return [head, sum, apts, notes];
 }
+// يصغّر الرئيسية تلقائياً لتظهر كاملة دون سحب (بدون أي تغيير في الوظائف)
+function fitHome() {
+  const el = document.querySelector('.dash');
+  if (!el) return;
+  el.style.zoom = '';
+  const need = el.scrollHeight, avail = window.innerHeight;
+  if (need > avail) el.style.zoom = String(Math.max(0.6, avail / need).toFixed(3));
+}
+window.addEventListener('resize', () => requestAnimationFrame(fitHome));
 function homeReports() {
   const p = S.v.rp || 'day', d = periodData(p);
   const cal = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
@@ -751,6 +760,7 @@ function render() {
   const y = window.scrollY;
   const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
+  requestAnimationFrame(fitHome);
   if (S._keep) window.scrollTo(0, y);
   S._keep = false;
   hydrate(app);

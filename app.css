@@ -601,3 +601,28 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .nrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .nav button.on{background:var(--acc);color:#fff}
 .nav button.on svg{stroke:#fff}
+
+/* الرئيسية المختصرة: ملخص كامل بدون سحب */
+.dash{padding:0 12px 92px;gap:6px}
+.dash .hx{padding:10px 14px 0}
+.dash .hx-greet{margin-top:6px}
+.dash .hx-greet h1{font-size:16px}
+.dash .hx-greet p{font-size:11px}
+.dash .hx-acts .hx-ib{width:34px;height:34px}
+.dash .hx-logo img{height:26px}
+.dash .hx-photo{height:86px;margin-top:8px}
+.dash .qa-row{gap:6px}
+.dash .qa{padding:6px 4px}
+.dash .hero2{padding:10px 12px;gap:10px}
+.dash .hchip{padding:6px 10px}
+.dash .tiles.big .tile{padding:6px 8px}
+.dash .tiles.big .tile b{font-size:17px}
+.dash .tic{width:24px;height:24px}
+.dash .bsec{padding:8px;gap:6px;border-radius:18px}
+.dash .bx{padding:6px 8px;gap:5px;border-radius:12px}
+.dash .bx-img{width:40px;height:40px;border-radius:9px}
+.dash .bx-main b{font-size:14px}
+.dash .bxc b{font-size:13px}
+.dash .bxc small{font-size:9px}
+.dash .nstat{padding:6px}
+.dash .hr-card{padding:8px}

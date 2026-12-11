@@ -185,7 +185,7 @@ function vHome() {
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   const who = esc((S.me && S.me.name) || 'المهندس');
   const personIco = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
-  const top = `<header class="hx"><div class="hx-bar"><div class="hx-logo"><img src="assets/logo-full.png" alt="Emperor Hills"></div><div class="hx-acts"><button class="hx-ib" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="badge">${nn}</span>` : ''}</button><button class="hx-ib" data-a="menu" aria-label="الحساب">${personIco}</button></div></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
+  const top = `<header class="hx"><div class="hx-bar"><div class="hx-logo"><img src="assets/logo-full.png" alt="Emperor Hills"></div><div class="hx-acts"><button class="hx-ib" data-a="menu" aria-label="الحساب">${personIco}</button></div></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
   const qa = [
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
     { l: 'التنبيهات', ico: ic.bell, n: nn, a: 'data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن"' },
@@ -212,11 +212,6 @@ function vHome() {
     <div class="tile s-done"><span class="tic">${I.check}</span><b>${t.done}</b><span>مكتملة</span></div>
   </div>
   <div class="bsec"><div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">عرض الكل</button><h2>بيانات الأبنية</h2></div>${bRows}</div>
-  <div class="bsec"><div class="h2 sm"><h2>الملاحظات</h2></div><div class="nrow">
-    <button class="nstat s-ok" data-a="snagtab" data-st="closed"><b>${sc}</b><span>مغلقة</span></button>
-    <button class="nstat s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
-    <button class="nstat s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
-  </div></div>
   </div>`;
 }
 function vBldg() {

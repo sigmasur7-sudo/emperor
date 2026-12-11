@@ -627,3 +627,4 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .nstat{padding:6px}
 .dash .hr-card{padding:8px}
 .qa-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bld-stick .hd{border-radius:0 0 22px 22px}

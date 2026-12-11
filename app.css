@@ -670,3 +670,5 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .flr-seg{display:flex;background:#EEE8F8;border-radius:12px;padding:3px;gap:2px}
 .flr-seg button{border:0;background:none;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:700;color:#3B2667;display:flex;align-items:center;gap:4px;cursor:pointer;font-family:inherit}
 .flr-seg button.on{background:#3B2667;color:#fff;box-shadow:0 2px 6px rgba(59,38,103,.25)}
+/* صفحة الشقة: المحتوى يبدأ تحت الهيدر الثابت مباشرة بدون سحبه خلفه */
+.bld-stick + .bwrap{margin-top:0;padding-top:14px}

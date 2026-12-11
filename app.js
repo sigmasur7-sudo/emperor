@@ -226,8 +226,16 @@ function vBldg() {
   const defs = [['done', 'مكتملة', i.done, 'c-done', I.check], ['ready', 'جاهزة للاعتماد', i.ready, 'c-ready', I.check], ['snag', 'بانتظار الإصلاح', i.snag, 'c-snag', I.wrench], ['pend', 'بانتظار الفحص', i.pend, 'c-pend', I.search]];
   const stats = defs.map(([k, l, n, c, ico]) => `<button class="bst s-${k}${f === k ? ' sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><span class="bst-top"><b>${n}</b><span class="bst-ico">${ico}</span></span><span>${l}</span></button>`).join('');
   const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['ready', 'جاهزة للاعتماد'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
+  let fo = S.v.fo;
+  if (!fo) { try { fo = localStorage.getItem('emp_floor_order'); } catch (e) { fo = null; } }
+  fo = fo === 'asc' ? 'asc' : 'desc';
+  S.v.fo = fo;
+  const fArr = Array.from({ length: FL }, (_, k) => k);
+  const fOrder = fo === 'asc' ? fArr : fArr.slice().reverse();
+  const arUp = sv(14, '<path d="M12 19V5M6 11l6-6 6 6"/>'), arDn = sv(14, '<path d="M12 5v14M6 13l6 6 6-6"/>');
+  const floorHead = `<div class="flr-head"><h2>الطوابق</h2><div class="flr-seg" role="group" aria-label="ترتيب الطوابق"><button class="${fo === 'asc' ? 'on' : ''}" data-a="floorOrder" data-o="asc" aria-pressed="${fo === 'asc'}">${arUp}تصاعدي</button><button class="${fo === 'desc' ? 'on' : ''}" data-a="floorOrder" data-o="desc" aria-pressed="${fo === 'desc'}">${arDn}تنازلي</button></div></div>`;
   let floors = '';
-  for (let fl = FL - 1; fl >= 0; fl--) {
+  for (const fl of fOrder) {
     let cells = '', dn = 0;
     for (let a = 1; a <= AP; a++) {
       const id = b + '-' + fl + '-' + a, s = aptInfo(id).status;
@@ -241,6 +249,7 @@ function vBldg() {
   <div class="bwrap bld-wrap">${staleNote()}
     <div class="bstats">${stats}</div>
     <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-ready"></i>جاهزة للاعتماد</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
+    ${floorHead}
     ${floors}
   </div>`;
 }
@@ -927,6 +936,7 @@ const A = {
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
   bldg: d => { S.v.b = d.b; S.v.filter = 'all'; go('bldg'); },
   filter: d => { S.v.filter = d.f; go('bldg', true); },
+  floorOrder: d => { S.v.fo = d.o === 'asc' ? 'asc' : 'desc'; try { localStorage.setItem('emp_floor_order', S.v.fo); } catch (e) {} go('bldg', true); },
   pview: d => { S.v.pu = d.u; go('perms'); },
   psv: d => {
     const u = S.users[d.u], card = document.getElementById('pc-' + d.u);

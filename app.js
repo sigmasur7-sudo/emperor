@@ -33,7 +33,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const lbl = id => { const m = /^(C\d)-(\d+)-(\d)$/.exec(id || ''); return m ? m[1] + ' · ط' + m[2] + ' · شقة ' + m[3] : String(id || ''); };
 const safeId = s => String(s).replace(/[^A-Za-z0-9_\-]/g, '_').slice(0, 150);
 const now = () => Date.now();
-const fDate = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const fDate = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const fTime = t => new Date(t).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 const fDT = t => fDate(t) + ' · ' + fTime(t);
 const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -648,7 +648,7 @@ function vPerms() {
       <div class="row"><label class="chk"><input type="checkbox" name="pi"${pm.inspect !== false ? ' checked' : ''}> الفحص والملاحظات</label><label class="chk"><input type="checkbox" name="pp"${pm.photos !== false ? ' checked' : ''}> رفع الصور</label></div>
       <div class="row"><label class="chk"><input type="checkbox" name="pa"${act ? ' checked' : ''}> الحساب مفعّل</label></div>
       <span class="mute">صلاحية مؤقتة (اختياري، فاضي = بدون حد)</span>
-      <div class="row"><label class="fld grow"><span class="mute">من</span><input type="date" name="pf" value="${fromV}"></label><label class="fld grow"><span class="mute">إلى</span><input type="date" name="pe" value="${untilV}"></label></div>
+      <div class="row"><label class="fld grow"><span class="mute">من</span><input lang="en-GB" type="date" name="pf" value="${fromV}"></label><label class="fld grow"><span class="mute">إلى</span><input lang="en-GB" type="date" name="pe" value="${untilV}"></label></div>
       <button class="btn pri" data-a="psv" data-u="${esc(u.id)}">حفظ الصلاحيات</button>
     </div>`;
   };
@@ -799,7 +799,7 @@ function closeSheet(next) {
 }
 function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
-  const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input type="datetime-local" id="remind"></label></div>` : '';
+  const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input lang="en-GB" type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input lang="en-GB" type="datetime-local" id="remind"></label></div>` : '';
   openSheet(`<h3>${title}</h3><span class="mute">${sub}</span>${pick}<label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
   <span class="mute">المرفقات (كل صورة أو فيديو يرتبط بهذه الملاحظة فقط)</span><div class="thumbs" id="ph"></div>
   <div class="row"><label class="upl">${ic.list}إضافة صورة<input type="file" accept="image/*" multiple data-up="1"></label><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label></div>

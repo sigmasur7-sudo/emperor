@@ -628,3 +628,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .hr-card{padding:8px}
 .qa-row{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bld-stick .hd{border-radius:0 0 22px 22px}
+.dash .bx-top{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px}
+.dash .bx-img{width:46px;height:46px;border-radius:14px;background-size:cover;background-position:center;box-shadow:0 0 0 2px #fff,0 3px 10px rgba(59,38,103,.28);position:relative;overflow:hidden}
+.dash .bx-img::after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(59,38,103,.12);background:linear-gradient(180deg,rgba(255,255,255,0) 55%,rgba(46,28,92,.35) 100%)}
+.dash .bx-main{min-width:0}
+.dash .bx-main b{letter-spacing:.02em}
+.dash .bx-p{background:#EEE8F8;color:#3B2667;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800}
+.dash .bx-bar{height:6px;background:#EEE8F8}
+.dash .bx-bar i{background:linear-gradient(90deg,#6B4AA8,#3B2667)}

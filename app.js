@@ -188,7 +188,6 @@ function vHome() {
   const top = `<header class="hd2"><div class="hd2-row"><button class="hd2-ib" data-a="menu" aria-label="الحساب">${personIco}</button><span class="hd2-div"></span><div class="hd2-greet"><h1>مرحباً، ${who}</h1><p>Welcome to Emperor Hills</p></div><button class="hd2-ib hd2-bell" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="hd2-badge">${nn}</span>` : ''}</button></div><img class="hd2-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
   const qa = [
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
-    { l: 'التنبيهات', ico: ic.bell, n: nn, a: 'data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن"' },
     { l: 'الأولوية', ico: ic.flag, n: prioN, a: 'data-a="go" data-n="prio" data-tip="ملاحظات الأولوية"' }
   ].map(q => `<button class="qa" ${q.a} aria-label="${q.l}"><span class="qa-ico">${q.ico}</span><span class="qa-l">${q.l}</span>${q.n ? `<span class="badge">${q.n}</span>` : ''}</button>`).join('');
   const bRows = bs.map(([b, i]) => {

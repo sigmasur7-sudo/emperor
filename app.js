@@ -217,7 +217,6 @@ function vHome() {
     <button class="nstat s-fix" data-a="snagtab" data-st="fixed"><b>${sf}</b><span>بانتظار الفحص</span></button>
     <button class="nstat s-snag" data-a="snagtab" data-st="open"><b>${so}</b><span>بانتظار الإصلاح</span></button>
   </div></div>
-  ${homeReports()}
   </div>`;
 }
 function vBldg() {
@@ -931,6 +930,7 @@ const A = {
   menu: () => openSheet(`<h3>${esc((S.me && S.me.name) || '')}</h3><span class="mute lat">${esc(S.email)}</span>
     ${S.role === 'eng' ? `<b>شلون تضيف فورمن</b><ol class="steps"><li>ارسل رابط هذا التطبيق للفورمن.</li><li>يفتحه ويختار "سوّي حساب جديد" بإيميله.</li><li>يطلعلك بشاشة الحسابات، وتضغط "تفعيل كفورمن".</li></ol><span class="mute">السيرفر نفسه يمنع الفورمن من تعديل حالة الشقق أو الملاحظات أو الاعتمادات.</span>` : ''}
     <b>تنصيب على الموبايل</b><span class="mute">أندرويد: من قائمة المتصفح اختار "إضافة إلى الشاشة الرئيسية". آيفون (Safari): زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".</span>
+    ${S.role !== 'fore' ? '<button class="btn" data-a="rview">التقارير وإصدار PDF</button>' : ''}
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
   bldg: d => { S.v.b = d.b; S.v.filter = 'all'; go('bldg'); },
   filter: d => { S.v.filter = d.f; go('bldg', true); },

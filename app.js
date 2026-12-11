@@ -185,7 +185,7 @@ function vHome() {
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   const who = esc((S.me && S.me.name) || 'المهندس');
   const personIco = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
-  const top = `<header class="hx"><div class="hx-bar"><div class="hx-acts"><button class="hx-ib" data-a="menu" aria-label="الحساب">${personIco}</button></div></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
+  const top = `<header class="hd2"><div class="hd2-row"><button class="hd2-ib" data-a="menu" aria-label="الحساب">${personIco}</button><span class="hd2-div"></span><div class="hd2-greet"><h1>مرحباً، ${who}</h1><p>Welcome to Emperor Hills</p></div><button class="hd2-ib hd2-bell" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="hd2-badge">${nn}</span>` : ''}</button></div><img class="hd2-photo" src="assets/hero-band.jpg" alt="مباني مجمع Emperor Hills"></header>`;
   const qa = [
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
     { l: 'التنبيهات', ico: ic.bell, n: nn, a: 'data-a="go" data-n="review" data-tip="الإشعارات: تحديثات الفورمن"' },

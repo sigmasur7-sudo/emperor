@@ -642,3 +642,15 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .hx-greet h1{font-size:21px}
 .dash .hx-greet p{font-size:12px}
 .dash .hx-greet p{display:none}
+
+/* هيدر الرئيسية (التصميم المعتمد) */
+.dash .hd2{position:relative;margin:-14px -12px 0;background:linear-gradient(135deg,#2A1A55 0%,#4A2C8C 55%,#6B4AA8 100%);color:#fff;border-radius:0 0 30px 30px;overflow:hidden;box-shadow:0 10px 24px rgba(46,28,92,.25)}
+.dash .hd2-row{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+.dash .hd2-ib{width:40px;height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;position:relative;padding:0;cursor:pointer}
+.dash .hd2-div{width:1px;height:28px;background:rgba(255,255,255,.3);flex:none}
+.dash .hd2-greet{flex:1;min-width:0;text-align:right}
+.dash .hd2-greet h1{margin:0;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash .hd2-greet p{margin:2px 0 0;font-size:11px;opacity:.8;direction:ltr;text-align:right}
+.dash .hd2-badge{position:absolute;top:-6px;left:-6px;min-width:18px;height:18px;border-radius:9px;background:#E5484D;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid #3B2667}
+.dash .hd2-photo{display:block;width:100%;height:96px;object-fit:cover;object-position:center 40%}
+.dash .hd2::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,rgba(212,175,55,0),#D4AF37 30%,#F3DC8C 50%,#D4AF37 70%,rgba(212,175,55,0));pointer-events:none}

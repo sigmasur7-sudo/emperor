@@ -542,3 +542,25 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 /* صلاحيات المستخدمين */
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;background:var(--p2);border-radius:12px;padding:8px 10px;color:var(--acc);font-weight:700;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+
+/* ملخص تقدم الشقة (شاشة الفورمن) */
+.pbar{height:8px;background:#EEE8F8;border-radius:99px;overflow:hidden}
+.pbar span{display:block;height:100%;background:var(--acc2);border-radius:99px}
+
+/* الترويسة الرئيسية (الصفحة الأولى) */
+.hx{margin:-14px -16px 0;padding:18px 18px 0;background:#3B2667;color:#fff;border-radius:0 0 28px 28px;overflow:hidden}
+.hx-bar{display:flex;align-items:center;justify-content:space-between}
+.hx-ib{width:42px;height:42px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:0}
+.hx-ib .badge{top:2px;left:2px}
+.hx-logo{display:flex;align-items:center;gap:8px}
+.hx-mark{width:40px;height:40px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center}
+.hx-mark img{height:26px;width:auto}
+.hx-name{display:flex;flex-direction:column;line-height:1}
+.hx-name b{font-size:18px;font-weight:600;letter-spacing:.02em}
+.hx-name span{font-size:14px;opacity:.75;margin-top:3px}
+.hx-greet{margin-top:18px}
+.hx-greet h1{margin:0;font-size:20px;font-weight:600}
+.hx-greet p{margin:4px 0 0;font-size:12.5px;opacity:.8}
+.hx-photo{display:block;width:calc(100% + 36px);margin:14px -18px 0;height:150px;object-fit:cover;object-position:center bottom}
+.hx-logo{background:#fff;border-radius:14px;padding:6px 10px;display:flex;align-items:center}
+.hx-logo img{height:34px;width:auto;display:block}

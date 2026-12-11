@@ -184,7 +184,8 @@ function vHome() {
     + (nn ? `<button class="note c-wn dash-alert" data-a="go" data-n="review"><span class="grow"><b>${nn} تحديث جديد من الفورمن</b></span>${ic.chev}</button>` : '');
   const art = `<svg class="hero2-art" viewBox="0 0 120 100" aria-hidden="true"><rect x="4" y="40" width="26" height="60" rx="2" fill="#fff"/><rect x="34" y="18" width="30" height="82" rx="2" fill="#fff"/><rect x="68" y="50" width="22" height="50" rx="2" fill="#fff"/><rect x="94" y="30" width="22" height="70" rx="2" fill="#fff"/></svg>`;
   const who = esc((S.me && S.me.name) || 'المهندس');
-  const top = `<header class="hm-top"><div class="hm-brand">${logo}<div class="hm-proj"><b>EMPEROR HILLS</b></div></div><span class="hm-div"></span><div class="hm-eng"><b>${who}</b></div></header>`;
+  const menuIco = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  const top = `<header class="hx"><div class="hx-bar"><button class="hx-ib" data-a="menu" aria-label="القائمة">${menuIco}</button><div class="hx-logo"><img src="assets/logo-full.png" alt="Emperor Hills"></div><button class="hx-ib" data-a="go" data-n="review" aria-label="التنبيهات">${ic.bell}${nn ? `<span class="badge">${nn}</span>` : ''}</button></div><div class="hx-greet"><h1>مرحباً، ${who}</h1><p>لوحة التحكم – مجمع Emperor Hills</p></div><img class="hx-photo" src="assets/hero-building.png" alt="مباني مجمع Emperor Hills"></header>`;
   const qa = [
     { l: 'المساعدة', ico: I.help, n: 0, a: 'data-a="menu" data-tip="المساعدة وتسجيل الخروج"' },
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
@@ -664,28 +665,60 @@ function vFHome() {
   ${back.map(s => `<button class="note c-bad col" data-a="apt" data-id="${esc(s.apt)}"><b>${esc(lbl(s.apt))} · ${esc(IT[s.it] ? IT[s.it].ar : '')} · أرجعها المهندس</b><span style="font-size:12px">${s.rv.note ? esc(s.rv.note) : ''}</span></button>`).join('')}
   <div class="h2"><h2>البنايات</h2></div>
   <button class="btn pri" data-a="go" data-n="blds">عرض البنايات</button>
+  <button class="btn" data-a="go" data-n="fsum">الملخص العملي</button>
   <div class="note c-p">${ic.lock} تكدر تفحص البنود وترفع صور الملاحظات. التعديل والاعتماد من صلاحية المهندس.</div></div>`;
 }
 const draftOf = id => S.draft[id] || (S.draft[id] = {});
 function vFApt() {
   const id = S.v.apt, inf = aptInfo(id), d = draftOf(id);
   const pendKey = new Set(mySubs().filter(s => s.apt === id && !s.rv).map(s => s.it));
+  const backSub = {};
+  mySubs().filter(s => s.apt === id && (s.rv || {}).status === 'back').sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(s => { backSub[s.it] = s; });
+  const isChecked = x => !!(inf.res[x.id] || pendKey.has(x.id) || d[x.id]);
   const nDraft = Object.keys(d).length;
+  const checked = ITEMS.filter(isChecked).length, remaining = TOTAL - checked, pct = Math.round(checked / TOTAL * 100);
+  const bad = Object.values(d).filter(x => x.v === 'fail' && (!x.text || !(x.photos || []).length)).length;
+  const canSend = nDraft > 0 && bad === 0 && !S.busy && !inf.approved;
   const secs = SECS.map((sec, si) => {
-    const open = S.v.open === si, dn = sec.items.filter(x => inf.res[x.id]).length;
+    const open = S.v.open === si, secChecked = sec.items.filter(isChecked).length;
     const rows = open ? sec.items.map(x => {
-      const ev = inf.res[x.id], dv = d[x.id]; let right;
+      const ev = inf.res[x.id], dv = d[x.id], br = backSub[x.id]; let right;
       if (inf.approved) right = `<span class="lock">${ic.lock}مستلمة</span>`;
       else if (pendKey.has(x.id)) right = `<span class="lock">${ic.lock}مُرسل</span>`;
       else if (ev === 'ok') right = `<span class="lock">${ic.lock}معتمد مطابق</span>`;
       else right = `<button class="yn y ${dv && dv.v === 'ok' ? 'on' : ''}" data-a="fok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${dv && dv.v === 'fail' ? 'on' : ''}" data-a="ffail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button>`;
-      return `<div class="it"><div class="row"><span class="t grow">${x.ar} <span class="mute">${x.en}</span></span>${right}</div>${ev === 'fail' ? `<span class="chip c-wn" style="align-self:flex-start">عليها ملاحظة عند المهندس</span>` : ''}${dv && dv.v === 'fail' ? `<div class="note c-wn col"><span>${esc(dv.text)}</span>${thumbs(dv.photos)}</div>` : ''}</div>`;
+      const rej = br && !pendKey.has(x.id) && ev !== 'ok' && !inf.approved && !dv
+        ? `<div class="note c-bad col"><b>مرفوض من المهندس</b><span>${br.rv.note ? esc(br.rv.note) : 'بدون سبب مكتوب'}</span><span style="font-size:12px">أعد الفحص وأرسل صور جديدة للبند</span></div>` : '';
+      return `<div class="it"><div class="row"><span class="t grow">${x.ar} <span class="mute">${x.en}</span></span>${right}</div>${rej}${ev === 'fail' ? `<span class="chip c-wn" style="align-self:flex-start">عليها ملاحظة عند المهندس</span>` : ''}${dv && dv.v === 'fail' ? `<div class="note c-wn col"><span>${esc(dv.text)}</span>${thumbs(dv.photos)}</div>` : ''}</div>`;
     }).join('') : '';
-    return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow" style="font-weight:700">${si + 1} · ${sec.ar}</span><span class="chip c-pend">عند المهندس ${dn} / ${sec.items.length}</span></button>${rows}</div>`;
+    return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow" style="font-weight:700">${si + 1} · ${sec.ar}</span><span class="chip c-pend">مفحوص ${secChecked} / ${sec.items.length}</span></button>${rows}</div>`;
   }).join('');
-  return header({ title: `استلام الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>`, extra: `<div class="note c-p" style="font-size:12px">${ic.lock} البند بعد الإرسال يُقفل، وتعديله من صلاحية المهندس فقط</div>` }) +
-  `<div class="wrap" style="padding-bottom:150px">${staleNote()}${secs}</div>
-  <div class="foot"><button class="btn pri" data-a="fsend" ${nDraft && !S.busy ? '' : 'disabled'}>${S.busy ? 'جاري الإرسال…' : nDraft ? 'إرسال ' + nDraft + ' بند للمهندس' : 'أشّر البنود حتى ترسلها'}</button><span class="mute" style="text-align:center;font-size:11px">يوصل للمهندس فوراً، أو أول ما يرجع الإنترنت</span></div>`;
+  const legend = `<div class="note c-p" style="font-size:12px"><b>✓ مطابق</b>: البند سليم ولا يحتاج ملاحظة.<br><b>✕ غير مطابق</b>: يفتح نموذج الملاحظة، وفيه إلزامي وصف وصورة أو فيديو.<br>${ic.lock} البنود المرسلة والمعتمدة للقراءة فقط، وتعديلها من صلاحية المهندس.</div>`;
+  const progress = `<div class="card" style="padding:12px 14px;gap:8px"><div class="row"><b class="grow">التقدم</b><span class="mute">${pct}%</span></div><div class="pbar"><span style="width:${pct}%"></span></div><div class="row mute" style="font-size:12px;justify-content:space-between"><span>مفحوصة ${checked} من ${TOTAL}</span><span>متبقية ${remaining}</span><span>ملاحظات مفتوحة ${inf.open}</span></div></div>`;
+  const hint = bad ? `<span class="mute" style="text-align:center;font-size:11px;color:var(--bad)">فيه ${bad} بند غير مطابق بدون وصف أو صورة، كمّلها قبل الإرسال</span>` : '';
+  return header({ title: `استلام الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>` }) +
+  `<div class="wrap" style="padding-bottom:210px">${staleNote()}${legend}${progress}${secs}</div>
+  <div class="foot"><div class="row" style="justify-content:space-between;font-size:12px"><span>مكتملة ${checked} من ${TOTAL}</span><span>متبقي ${remaining}</span></div>
+  <button class="btn pri" data-a="fsend" ${canSend ? '' : 'disabled'}>${S.busy ? 'جاري الإرسال…' : nDraft ? 'إرسال ' + nDraft + ' بند للمهندس' : 'أشّر البنود حتى ترسلها'}</button>${hint}<span class="mute" style="text-align:center;font-size:11px">المسودة تنحفظ بالموبايل تلقائياً، والإرسال يوصل للمهندس أول ما يرجع الإنترنت</span></div>`;
+}
+function vFSum() {
+  const bl = myBuildings(), mine = mySubs();
+  if (!bl.length) return header({ title: 'ملخص عملي', sub: 'بناياتك', back: 'fhome' }) + `<div class="wrap"><div class="empty">ما عندك بنايات مفعّلة حالياً</div></div>`;
+  const rows = [];
+  for (const b of bl) for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) {
+    const id = b + '-' + f + '-' + a, inf = aptInfo(id);
+    const back = mine.filter(s => s.apt === id && (s.rv || {}).status === 'back').length;
+    const waitN = mine.filter(s => s.apt === id && !s.rv).length;
+    const dr = Object.keys(S.draft[id] || {}).length;
+    if (back || waitN || inf.open || dr) rows.push({ id, inf, back, waitN, dr });
+  }
+  rows.sort((a, b) => (b.back - a.back) || (b.inf.open - a.inf.open) || (b.waitN - a.waitN));
+  const sum = k => rows.reduce((t, r) => t + r[k], 0);
+  const tiles = `<div class="tiles"><div class="tile"><b>${rows.length}</b><span>شقق تحتاج متابعة</span></div><div class="tile"><b style="color:var(--bad)">${sum('back')}</b><span>أعمال مرفوضة</span></div><div class="tile"><b style="color:var(--wn)">${sum('waitN')}</b><span>بانتظار المهندس</span></div></div>`;
+  const per = bl.map(b => { const x = bInfo(b); return `<button class="card" data-a="bldg" data-b="${b}" style="text-align:right;cursor:pointer"><div class="row"><b class="grow">البناية ${b}</b><span class="chip c-ok">مكتملة ${x.done}</span><span class="chip c-ready">جاهزة ${x.ready}</span></div><div class="row" style="font-size:12px"><span class="chip c-wn">بانتظار الإصلاح ${x.snag}</span><span class="chip c-pend">بانتظار الفحص ${x.pend}</span></div></button>`; }).join('');
+  const list = rows.map(r => `<button class="card" data-a="apt" data-id="${esc(r.id)}" style="text-align:right;cursor:pointer"><div class="row"><b class="grow">${esc(lbl(r.id))}</b><span class="chip ${ST[r.inf.status][1]}">${ST[r.inf.status][0]}</span></div><div class="row" style="font-size:12px">${r.back ? `<span class="chip c-bad">مرفوض ${r.back}</span>` : ''}${r.waitN ? `<span class="chip c-wn">بانتظار المهندس ${r.waitN}</span>` : ''}${r.inf.open ? `<span class="chip c-bad">ملاحظات مفتوحة ${r.inf.open}</span>` : ''}${r.dr ? `<span class="chip c-pend">مسودة ${r.dr} بند</span>` : ''}</div></button>`).join('');
+  return header({ title: 'ملخص عملي', sub: 'شقق ومهام وملاحظات بنايات نطاقك', back: 'fhome' }) +
+  `<div class="wrap">${tiles}<div class="h2">البنايات</div>${per}<div class="h2">شقق تحتاج متابعة</div>${list || '<div class="empty">ما فيه شي معلّق</div>'}</div>`;
 }
 function vFSubs() {
   const mine = mySubs().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 100);
@@ -715,7 +748,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, prio: vPrio, pdet: vPdet, perms: vPerms };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
   const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
@@ -983,12 +1016,12 @@ const A = {
     const apt = subs[0].apt;
     for (const s of subs.filter(x => x.v === 'fail')) saveSnag({ id: safeId('f_' + s.id), apt: s.apt, it: s.it, text: s.text || '', photos: s.photos || [], status: 'open', at: s.at || now(), src: 'fore', by: s.by });
     saveApt(apt, c => { for (const s of subs) { const cur = (c.res || {})[s.it]; if (s.v === 'ok' && cur === 'fail') continue; setRes(c, s.it, s.v); } });
-    for (const s of subs) { const rv = { status: 'ok', at: now() }; S.subs = { ...S.subs, [s.id]: { ...s, rv } }; D.reviewSub(s.id, rv).catch(fail); }
+    for (const s of subs) { const rv = { status: 'ok', at: now() }; S.subs = { ...S.subs, [s.id]: { ...s, rv } }; D.reviewSub(s.id, rv).catch(fail); D.addAudit({ type: 'sub_review', sub: s.id, apt: s.apt, it: s.it, fv: s.v, status: 'ok', note: '', by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail); }
     render(); toast('تم الاعتماد');
   },
   rback: d => {
     const keys = d.keys.split(',');
-    S.sheet = { onSave: note => { for (const k of keys) { const s = S.subs[k]; if (!s) continue; const rv = { status: 'back', note, at: now() }; S.subs = { ...S.subs, [k]: { ...s, rv } }; D.reviewSub(k, rv).catch(fail); } render(); toast('رجعت للفورمن'); } };
+    S.sheet = { onSave: note => { for (const k of keys) { const s = S.subs[k]; if (!s) continue; const rv = { status: 'back', note, at: now() }; S.subs = { ...S.subs, [k]: { ...s, rv } }; D.reviewSub(k, rv).catch(fail); D.addAudit({ type: 'sub_review', sub: k, apt: s.apt, it: s.it, fv: s.v, status: 'back', note: note || '', by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail); } render(); toast('رجعت للفورمن'); } };
     openSheet(`<h3>إرجاع للفورمن</h3><label class="mute" for="nt">سبب الإرجاع (يوصله)</label><textarea id="nt" placeholder="مثلاً: الصورة غير واضحة، صوّر من قريب"></textarea><div class="row"><button class="btn pri grow" data-a="rsave">إرجاع</button><button class="btn" data-a="close">إلغاء</button></div>`);
   },
   fok: d => { const id = S.v.apt, dr = draftOf(id); if (dr[d.it] && dr[d.it].v === 'ok') delete dr[d.it]; else dr[d.it] = { v: 'ok' }; saveDraft(); go('apt', true); },

@@ -638,3 +638,6 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .dash .bx-bar i{background:linear-gradient(90deg,#6B4AA8,#3B2667)}
 .dash .bx-img{background:#EEE8F8}
 .dash .bx-img img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.dash .hx-bar{justify-content:flex-end}
+.dash .hx-greet h1{font-size:21px}
+.dash .hx-greet p{font-size:12px}

@@ -194,7 +194,7 @@ function vHome() {
   const bRows = bs.map(([b, i]) => {
     const p = Math.round(i.done / (FL * AP) * 100);
     const closed = sn.filter(x => String(x.apt || '').startsWith(b + '-') && x.status === 'closed').length;
-    return `<button class="bx" data-a="bldg" data-b="${b}"><span class="bx-top"><span class="bx-img" style="background-image:url(assets/bld-${b}.jpg)"></span><span class="bx-main"><b>${b}</b><span>عدد الشقق: ${FL * AP}</span></span><span class="bx-p">${p}%</span></span><span class="bar bx-bar"><i style="width:${p}%"></i></span><span class="bx-chips"><span class="bxc c-cl"><small>مغلقة</small><b>${closed}</b></span><span class="bxc c-pv"><small>بانتظار الفحص</small><b>${i.pend}</b></span><span class="bxc c-sn"><small>بانتظار الإصلاح</small><b>${i.snag}</b></span></span></button>`;
+    return `<button class="bx" data-a="bldg" data-b="${b}"><span class="bx-top"><span class="bx-img"><img src="assets/bld-${b}.webp" alt="صورة بناية ${b}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/bld-default.webp'"></span><span class="bx-main"><b>${b}</b><span>عدد الشقق: ${FL * AP}</span></span><span class="bx-p">${p}%</span></span><span class="bar bx-bar"><i style="width:${p}%"></i></span><span class="bx-chips"><span class="bxc c-cl"><small>مغلقة</small><b>${closed}</b></span><span class="bxc c-pv"><small>بانتظار الفحص</small><b>${i.pend}</b></span><span class="bxc c-sn"><small>بانتظار الإصلاح</small><b>${i.snag}</b></span></span></button>`;
   }).join('');
   return `<div class="wrap dash">${staleNote()}${top}<div class="qa-row">${qa}</div>${alerts}
   <section class="hero2">

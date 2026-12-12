@@ -495,7 +495,7 @@ function vSec() {
       <div class="sec-top"><button class="bhead-back" data-a="go" data-back="1" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div>${S.role === 'eng' ? `<button class="ck-more" data-a="ckMenu" data-s="${esc(sec.id)}" aria-label="خيارات القسم">⋮</button>` : ''}</div>
       <div class="sec-pg"><span class="bar"><i style="width:${pct}%"></i></span><b class="sec-cnt">${dn} / ${sec.items.length}</b><b class="sec-pct">${pct}%</b></div>
     </div>
-  <div class="sec-wrap">${staleNote()}${rows}${S.role === 'eng' ? `<div class="ck-tools"><button class="btn pri grow" data-a="ckAddItemOpen" data-s="${esc(sec.id)}">+ إضافة فقرة جديدة</button></div>` : ''}</div>
+  <div class="sec-wrap">${staleNote()}${rows}${S.role === 'eng' ? `<div class="ck-tools"><button class="btn ok grow" data-a="secApproveAll">اعتماد جميع الفقرات ✓</button><button class="btn pri grow" data-a="ckAddItemOpen" data-s="${esc(sec.id)}">+ إضافة فقرة جديدة</button></div>` : ''}</div>
   <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
@@ -1268,9 +1268,9 @@ function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || 
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
-const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvDel|vEnable|vDisable|vDel)$/;
+const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvDel|vEnable|vDisable|vDel|secApproveAll)$/;
 // أفعال الكتابة اللي الزائر ما يكدر يستخدمها (الواجهة تخفيها، والمعالج يمنعها، والقواعد تمنعها بالسيرفر)
-const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvDel|vEnable|vDisable|vDel)$/;
+const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvDel|vEnable|vDisable|vDel|secApproveAll)$/;
 const VIEWER_VIEWS = ['vhome', 'blds', 'bldg', 'sec', 'apt', 'snags'];
 const APP_URL = 'https://sigmasur7-sudo.github.io/emperor/';
 function copyAppLink() {
@@ -1440,6 +1440,17 @@ const A = {
       return;
     }
     saveApt(id, c => setRes(c, d.it, cur === 'ok' ? null : 'ok'));
+  },
+  // اعتماد كل فقرات القسم المفتوح (المهندس فقط). الصور والملاحظات لا تتغير
+  secApproveAll: () => {
+    const id = S.v.apt, sec = SECS[Math.min(S.v.sec || 0, SECS.length - 1)];
+    if (!sec || !sec.items.length) return;
+    const open = snagsOf(id).filter(n => n.status !== 'closed' && sec.items.some(x => x.id === n.it)).length;
+    confirmSheet('اعتماد جميع فقرات القسم', `كل فقرات «${sec.ar}» (${sec.items.length}) تصير تم التنفيذ ✓ باسمك والوقت. الصور والملاحظات تبقى كما هي.${open ? ` وفيه ${open} ملاحظة مفتوحة، ما تنغلق بهذي العملية.` : ''}`, 'اعتماد القسم', () => {
+      saveApt(id, c => { sec.items.forEach(x => setRes(c, x.id, 'ok')); });
+      D.addAudit({ type: 'section_approve_all', apt: id, aptLbl: lbl(id), sec: sec.id, secAr: sec.ar, count: sec.items.length, by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail);
+      toast('تم اعتماد ' + sec.items.length + ' فقرة');
+    });
   },
   efail: d => {
     const id = S.v.apt;

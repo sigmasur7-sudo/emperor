@@ -722,11 +722,12 @@ function vPerms() {
 
 function vUsers() {
   const us = Object.values(S.users).filter(u => !D.isEngEmail(u.email)).sort((a, b) => (a.role === 'pending' ? -1 : 1) - (b.role === 'pending' ? -1 : 1) || (b.at || 0) - (a.at || 0));
-  const RL = { pending: ['بانتظار موافقتك', 'c-wn'], fore: ['فورمن مفعّل', 'c-ok'], blocked: ['موقوف', 'c-bad'] };
+  const RL = { pending: ['بانتظار موافقتك', 'c-wn'], fore: ['فورمن مفعّل', 'c-ok'], blocked: ['موقوف', 'c-bad'], removed: ['محذوف · بياناته محفوظة', 'c-bad'] };
   return header({ title: 'الحسابات', sub: 'وافق على حسابات الفورمنية أو أوقفها', back: 'home' }) +
-  `<div class="wrap"><div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويطلع هنا حتى توافق عليه.</div>
-  ${us.length ? us.map(u => { const r = RL[u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
-    <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role !== 'blocked' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
+  `<div class="wrap"><div class="ck-tools"><button class="btn pri grow" data-a="shareApp">مشاركة رابط التطبيق</button><button class="btn grow" data-a="copyApp">نسخ الرابط</button></div>
+  <div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويطلع هنا حتى توافق عليه.</div>
+  ${us.length ? us.map(u => { const r = RL[u.removed ? 'removed' : u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
+    <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role === 'fore' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}${u.role !== 'pending' && !u.removed ? `<button class="btn bad grow" data-a="uremove" data-u="${esc(u.id)}">حذف الفورمن</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
 }
 
 /* ---------- شاشات الفورمن ---------- */
@@ -1207,6 +1208,21 @@ function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it
 
 /* ---------- الإجراءات ---------- */
 const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role)$/;
+const APP_URL = 'https://sigmasur7-sudo.github.io/emperor/';
+function copyAppLink() {
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = APP_URL; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); toast(ok ? 'تم نسخ الرابط' : 'انسخ الرابط يدوياً: ' + APP_URL);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(() => toast('تم نسخ الرابط'), fallback);
+  else fallback();
+}
+// سجل التدقيق: كل إيقاف أو حذف أو تفعيل للحسابات يُسجَّل باسم المهندس
+function auditUser(type, u) {
+  D.addAudit({ type, user: u.id, userName: u.name || '', userEmail: u.email || '', by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail);
+}
 const A = {
   ckMenu: d => {
     const sec = CK.sections.find(x => x.id === d.s); if (!sec) return;
@@ -1317,7 +1333,27 @@ const A = {
     if (!imgs.length) return;
     openViewer(imgs, Math.max(0, imgs.indexOf(d.id)));
   },
-  role: d => { const u = S.users[d.u]; if (!u) return; S.users = { ...S.users, [d.u]: { ...u, role: d.r } }; render(); D.setRole(d.u, d.r).then(() => toast(d.r === 'fore' ? 'تفعّل الحساب' : 'توقف الحساب')).catch(fail); },
+  role: d => {
+    const u = S.users[d.u]; if (!u || !S.role || S.role !== 'eng') return;
+    const act = d.r === 'fore';
+    const patch = act ? { role: 'fore', removed: false, removedAt: null, removedBy: null } : { role: 'blocked' };
+    S.users = { ...S.users, [d.u]: { ...u, ...patch } }; render();
+    D.updateUser(d.u, patch).then(() => { auditUser(act ? (u.removed ? 'user_restore' : 'user_activate') : 'user_block', u); toast(act ? 'تم تفعيل الحساب' : 'تم إيقاف الحساب'); }).catch(fail);
+  },
+  uremove: d => {
+    const u = S.users[d.u]; if (!u) return;
+    confirmSheet('حذف الفورمن', `راح يتوقف دخول «${esc(u.name || u.email)}» للتطبيق فوراً. كل أعماله (الصور والملاحظات والاعتمادات والسجلات) تبقى محفوظة وباسمه، وتقدر تعيد تفعيله من نفس الحساب لاحقاً.`, 'حذف الفورمن', () => {
+      const patch = { role: 'blocked', removed: true, removedAt: now(), removedBy: S.uid };
+      S.users = { ...S.users, [d.u]: { ...u, ...patch } }; render();
+      D.updateUser(d.u, patch).then(() => { auditUser('user_remove', u); toast('تم حذف الفورمن وبياناته محفوظة'); }).catch(fail);
+    });
+  },
+  shareApp: async () => {
+    const data = { title: 'EMPEROR Hills', text: 'حمّل تطبيق EMPEROR لاستلام الشقق:', url: APP_URL };
+    if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copyAppLink();
+  },
+  copyApp: () => copyAppLink(),
   eok: d => {
     const id = S.v.apt, inf = aptInfo(id), cur = inf.res[d.it];
     const open = snagsOf(id).filter(s => s.it === d.it && s.status !== 'closed');

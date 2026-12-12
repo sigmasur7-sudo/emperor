@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY } from './config.js';
 
@@ -73,6 +73,16 @@ export const updateUser = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 // قائمة بنود الشقة (الأقسام والفقرات): وثيقة واحدة يكتبها المهندس فقط
 export const watchChecklist = (cb, err) => onSnapshot(doc(db, 'checklist', 'main'), (s) => cb(s.exists() ? s.data() : null), err);
 export const setChecklist = (data) => setDoc(doc(db, 'checklist', 'main'), data);
+// حفظ القالب بإصدار: لا يُكتب إلا إذا كان الإصدار الحالي في السيرفر هو نفسه اللي بدأ منه المهندس
+// إذا تغيّر أثناء التعديل، يرفض الحفظ ويرجّع خطأ 'template-conflict'
+export const saveTemplate = (expectedVer, data) => runTransaction(db, async (tx) => {
+  const ref = doc(db, 'checklist', 'main');
+  const snap = await tx.get(ref);
+  const cur = snap.exists() ? Number(snap.data().version || 0) : 0;
+  if (cur !== Number(expectedVer || 0)) { const e = new Error('template-conflict'); e.code = 'template-conflict'; throw e; }
+  tx.set(ref, { ...data, version: cur + 1 });
+  return cur + 1;
+});
 // صلاحيات المستخدم: البنايات والصلاحيات والحالة والفترة
 export const setScope = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 

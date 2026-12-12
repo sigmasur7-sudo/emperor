@@ -718,13 +718,48 @@ function ckFormSheet(title, value, label, action, extra) {
   openSheet(`<h3>${title}</h3><input id="ck-name" class="ck-in" value="${esc(value || '')}" placeholder="الاسم بالعربي" autocomplete="off"><div class="row"><button class="btn pri grow" data-a="${action}" data-x="${esc(extra || '')}">${label}</button><button class="btn" data-a="close">إلغاء</button></div>`);
 }
 // كل تعديل يمر من هنا: يحفظ القائمة كاملة في Firestore، ويعيد بناءها فوراً، فتتحدث النسب تلقائياً
-function saveCk(mut) {
+// نسبة كل شقة (من الصفر إلى 100) لكل شقق المشروع، تُستخدم لمقارنة قبل وبعد تعديل القالب
+function aptPctMap() {
+  const m = {};
+  for (const b of B) for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) {
+    const id = b + '-' + f + '-' + a;
+    m[id] = ITEMS.length ? Math.round(aptInfo(id).done / ITEMS.length * 100) : 0;
+  }
+  return m;
+}
+// معاينة تأثير التعديل قبل التنفيذ: كم شقة نسبتها تتغير، ومنها كم تزيد بسبب الإخفاء
+function impactOf(mut) {
+  const prev = CK, before = aptPctMap();
+  const c = clone(CK); mut(c); applyChecklist(c);
+  const after = aptPctMap();
+  applyChecklist(prev);
+  let n = 0, up = 0;
+  for (const k in after) if (after[k] !== before[k]) { n++; if (after[k] > before[k]) up++; }
+  return n
+    ? `<br><b>التأثير:</b> نسب ${n} شقة ستتغير، منها ${up} ستزيد بسبب الإخفاء نفسه وليس بسبب إنجاز جديد. الصور والملاحظات والاعتمادات تبقى محفوظة كما هي.`
+    : '<br>ما في تأثير على نسب الإنجاز.';
+}
+// حفظ القالب: يتحقق من الإصدار، ويسجّل كل تغيير في سجل التعديلات مع النسب قبل وبعد
+function saveCk(mut, opts = {}) {
   if (S.role !== 'eng') return toast('هذي الصلاحية للمهندس فقط');
+  const prev = CK, expected = Number(CK.version || 0);
+  const before = aptPctMap();
   const base = clone(CK);
   mut(base);
   base.updated = now(); base.by = S.uid;
   applyChecklist(base); render();
-  D.setChecklist(base).catch(fail);
+  const after = aptPctMap();
+  const changed = {};
+  for (const k in after) if (after[k] !== before[k]) changed[k] = { from: before[k], to: after[k] };
+  D.saveTemplate(expected, base).then(v => {
+    CK.version = v;
+    D.addAudit({ type: 'template_change', label: opts.label || 'تعديل القالب', ver: v, by: S.uid, byName: myName(), email: S.email, at: now(), apts: Object.keys(changed).length, changed }).catch(fail);
+  }).catch(e => {
+    applyChecklist(prev); render();
+    toast(e && e.code === 'template-conflict'
+      ? 'تغيّر القالب من مهندس آخر أثناء تعديلك، فتم إلغاء تعديلك. حدّث الصفحة وأعد التعديل.'
+      : 'ما انحفظ التعديل، تأكد من الإنترنت');
+  });
 }
 
 /* ---------- صلاحيات المستخدمين (المهندس فقط) ---------- */
@@ -1342,7 +1377,8 @@ const A = {
   },
   ckDelItem: d => {
     const it = IT[d.i]; if (!it) return;
-    confirmSheet('حذف الفقرة', `راح تنحذف الفقرة «${esc(it.ar)}» من قائمة الشقق. بياناتها (الإنجاز والصور والملاحظات) تبقى محفوظة، وتقدر ترجعها من «العناصر المخفية».`, 'حذف الفقرة', () => saveCk(c => c.sections.forEach(s => s.items.forEach(x => { if (x.id === d.i) x.hidden = true; }))));
+    const mut = c => c.sections.forEach(s => s.items.forEach(x => { if (x.id === d.i) x.hidden = true; }));
+    confirmSheet('حذف الفقرة', `راح تنحذف الفقرة «${esc(it.ar)}» من قائمة كل الشقق في المشروع. بياناتها (الإنجاز والصور والملاحظات) تبقى محفوظة، وتقدر ترجعها من «العناصر المخفية».${impactOf(mut)}`, 'حذف الفقرة', () => saveCk(mut, { label: 'إخفاء فقرة' }));
   },
   ckRenSec: d => { const s = CK.sections.find(x => x.id === d.s); if (s) ckFormSheet('تعديل اسم القسم', s.ar, 'حفظ', 'ckSaveSecName', d.s); },
   ckSaveSecName: d => {
@@ -1352,7 +1388,8 @@ const A = {
   },
   ckDelSec: d => {
     const s = CK.sections.find(x => x.id === d.s); if (!s) return;
-    confirmSheet('حذف القسم', `راح ينحذف القسم «${esc(s.ar)}» وكل فقراته من قائمة الشقق. بياناته تبقى محفوظة، وتقدر ترجعه من «العناصر المخفية».`, 'حذف القسم', () => saveCk(c => { const x = c.sections.find(y => y.id === d.s); if (x) x.hidden = true; }));
+    const mut = c => { const x = c.sections.find(y => y.id === d.s); if (x) x.hidden = true; };
+    confirmSheet('حذف القسم', `راح ينحذف القسم «${esc(s.ar)}» وكل فقراته من قائمة كل الشقق في المشروع. بياناته تبقى محفوظة، وتقدر ترجعه من «العناصر المخفية».${impactOf(mut)}`, 'حذف القسم', () => saveCk(mut, { label: 'إخفاء قسم' }));
   },
   ckAddSec: () => ckFormSheet('قسم جديد للشقة', '', 'إضافة القسم', 'ckSaveNewSec'),
   ckSaveNewSec: () => {

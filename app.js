@@ -66,7 +66,8 @@ const AUTHERR = { 'auth/invalid-credential': 'الإيميل أو الرمز غ�
 const snagsOf = apt => Object.values(S.snags).filter(s => s.apt === apt && IT[s.it]);
 function aptInfo(id) {
   const a = S.apts[id] || {}, res = a.res || {}; let done = 0, failN = 0;
-  for (const x of ITEMS) { const v = res[x.id]; if (v) done++; if (v === 'fail') failN++; }
+  // البند المكتمل = مطابق ومعتمد من المهندس فقط (res === 'ok'). الصور والملاحظات لا تدخل في النسبة
+  for (const x of ITEMS) { const v = res[x.id]; if (v === 'ok') done++; if (v === 'fail') failN++; }
   const open = snagsOf(id).filter(s => s.status !== 'closed').length;
   const its = snagsOf(id), openN = its.filter(s => s.status === 'open').length, fixedN = its.filter(s => s.status === 'fixed').length;
   // جاهزة للاعتماد: كل الفقرات مفحوصة وكل الملاحظات مغلقة بعد إعادة الفحص. الاعتماد النهائي يصير فقط بعد التوقيع
@@ -75,9 +76,9 @@ function aptInfo(id) {
   return { done, failN, open, res, approved: !!a.approved, sig: a.sig || '', status };
 }
 function bInfo(b) {
-  let done = 0, snag = 0, pend = 0, ready = 0;
-  for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) { const s = aptInfo(b + '-' + f + '-' + a).status; if (s === 'done') done++; else if (s === 'ready') ready++; else if (s === 'snag') snag++; else pend++; }
-  return { done, snag, pend, ready };
+  let done = 0, snag = 0, pend = 0, ready = 0, items = 0;
+  for (let f = 0; f < FL; f++) for (let a = 1; a <= AP; a++) { const i = aptInfo(b + '-' + f + '-' + a); items += i.done; const s = i.status; if (s === 'done') done++; else if (s === 'ready') ready++; else if (s === 'snag') snag++; else pend++; }
+  return { done, snag, pend, ready, items };
 }
 const allSubs = () => Object.values(S.subs);
 const newSubs = () => allSubs().filter(s => !s.rv);
@@ -162,12 +163,12 @@ function recentActs(n = 5) {
 function vBlds() {
   const bs = B.map(b => [b, bInfo(b)]);
   return header({ title: 'البنايات', sub: 'اختر بناية لعرض طوابقها وشققها', back: S.role === 'fore' ? 'fhome' : 'home' }) +
-  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.done / 64 * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
+  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.items / (FL * AP * TOTAL) * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
 }
 function vHome() {
-  const t = { done: 0, snag: 0, pend: 0, ready: 0 };
-  B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; t.ready += i.ready; });
-  const all = FL * AP * B.length, pct = Math.round(t.done / all * 100);
+  const t = { done: 0, snag: 0, pend: 0, ready: 0, items: 0 };
+  B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; t.ready += i.ready; t.items += i.items; });
+  const all = FL * AP * B.length, pct = Math.round(t.items / (all * TOTAL) * 100);
   const sn = Object.values(S.snags).filter(s => IT[s.it]);
   const so = sn.filter(s => s.status === 'open').length, sf = sn.filter(s => s.status === 'fixed').length, sc = sn.filter(s => s.status === 'closed').length;
   const prioN = sn.filter(s => s.pri && s.status !== 'closed').length;
@@ -193,7 +194,7 @@ function vHome() {
     { l: 'الأولوية', ico: ic.flag, n: prioN, a: 'data-a="go" data-n="prio" data-tip="ملاحظات الأولوية"' }
   ].map(q => `<button class="qa" ${q.a} aria-label="${q.l}"><span class="qa-ico">${q.ico}</span><span class="qa-l">${q.l}</span>${q.n ? `<span class="badge">${q.n}</span>` : ''}</button>`).join('');
   const bRows = bs.map(([b, i]) => {
-    const p = Math.round(i.done / (FL * AP) * 100);
+    const p = Math.round(i.items / (FL * AP * TOTAL) * 100);
     const closed = sn.filter(x => String(x.apt || '').startsWith(b + '-') && x.status === 'closed').length;
     return `<button class="bx" data-a="bldg" data-b="${b}"><span class="bx-top"><span class="bx-img"><img src="assets/bld-${b}.webp" alt="صورة بناية ${b}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/bld-default.webp'"></span><span class="bx-main"><b>${b}</b><span>عدد الشقق: ${FL * AP}</span></span><span class="bx-p">${p}%</span></span><span class="bar bx-bar"><i style="width:${p}%"></i></span><span class="bx-chips"><span class="bxc c-cl"><small>مغلقة</small><b>${closed}</b></span><span class="bxc c-pv"><small>بانتظار الفحص</small><b>${i.pend}</b></span><span class="bxc c-sn"><small>بانتظار الإصلاح</small><b>${i.snag}</b></span></span></button>`;
   }).join('');
@@ -290,7 +291,7 @@ const apArt = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio=
 const chevL = sv(20, '<path d="M15 18l-6-6 6-6"/>');
 function aptReqs(id) {
   const inf = aptInfo(id), sn = snagsOf(id), out = [];
-  if (TOTAL - inf.done > 0) out.push(`بقي ${TOTAL - inf.done} بند غير مفحوص`);
+  if (TOTAL - inf.done > 0) out.push(`بقي ${TOTAL - inf.done} بند غير مكتمل`);
   if (inf.failN > 0) out.push(`${inf.failN} بند غير مطابق`);
   const openN = sn.filter(s => s.status === 'open').length, fixN = sn.filter(s => s.status === 'fixed').length;
   if (openN > 0) out.push(`${openN} ملاحظة بانتظار الإصلاح`);
@@ -433,7 +434,7 @@ function vApt() {
   return `<div class="bld-stick"><div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div></div>
   <div class="bwrap" style="padding-bottom:${can || inf.approved ? 190 : 24}px">${staleNote()}
     ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
-    <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>تقدم فحص الشقة</b><span>${inf.done} / ${TOTAL} بند</span></div></div>
+    <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>نسبة إنجاز الشقة</b><span>${inf.done} / ${TOTAL} بند مكتمل</span></div></div>
     <div class="bstats">
       <div class="bst s-done"><span class="bst-top"><b>${okN}</b><span class="bst-ico">${sv(18, '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>')}</span></span><span>مكتمل</span></div>
       <div class="bst s-snag"><span class="bst-top"><b>${sn.length}</b><span class="bst-ico">${sv(18, '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>')}</span></span><span>ملاحظات</span></div>
@@ -449,7 +450,7 @@ function vSec() {
   const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;
   const ex = S.v.ex || {};
   const sn = snagsOf(id).filter(s => s.status !== 'closed');
-  const dn = sec.items.filter(x => inf.res[x.id]).length, pct = Math.round(dn / sec.items.length * 100);
+  const dn = sec.items.filter(x => inf.res[x.id] === 'ok').length, pct = Math.round(dn / sec.items.length * 100);
   const [b, f] = String(id).split('-');
   const aptNo = apLbl(id).split('-')[1].replace(/^\d/, '') && String(id.split('-')[2] || '').padStart(2, '0');
   const chevR = sv(18, '<path d="M9 18l6-6-6-6"/>');
@@ -713,7 +714,7 @@ function vFApt() {
   mySubs().filter(s => s.apt === id && (s.rv || {}).status === 'back').sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(s => { backSub[s.it] = s; });
   const isChecked = x => !!(inf.res[x.id] || pendKey.has(x.id) || d[x.id]);
   const nDraft = Object.keys(d).length;
-  const checked = ITEMS.filter(isChecked).length, remaining = TOTAL - checked, pct = Math.round(checked / TOTAL * 100);
+  const checked = inf.done, remaining = TOTAL - checked, pct = Math.round(checked / TOTAL * 100);
   const bad = Object.values(d).filter(x => x.v === 'fail' && (!x.text || !(x.photos || []).length)).length;
   const canSend = nDraft > 0 && bad === 0 && !S.busy && !inf.approved;
   const secs = SECS.map((sec, si) => {
@@ -731,7 +732,7 @@ function vFApt() {
     return `<div class="acc"><button class="acch" data-a="open" data-si="${si}" aria-expanded="${open}"><span class="grow" style="font-weight:700">${si + 1} · ${sec.ar}</span><span class="chip c-pend">مفحوص ${secChecked} / ${sec.items.length}</span></button>${rows}</div>`;
   }).join('');
   const legend = `<div class="note c-p" style="font-size:12px"><b>✓ مطابق</b>: البند سليم ولا يحتاج ملاحظة.<br><b>✕ غير مطابق</b>: يفتح نموذج الملاحظة، وفيه إلزامي وصف وصورة أو فيديو.<br>${ic.lock} البنود المرسلة والمعتمدة للقراءة فقط، وتعديلها من صلاحية المهندس.</div>`;
-  const progress = `<div class="card" style="padding:12px 14px;gap:8px"><div class="row"><b class="grow">التقدم</b><span class="mute">${pct}%</span></div><div class="pbar"><span style="width:${pct}%"></span></div><div class="row mute" style="font-size:12px;justify-content:space-between"><span>مفحوصة ${checked} من ${TOTAL}</span><span>متبقية ${remaining}</span><span>ملاحظات مفتوحة ${inf.open}</span></div></div>`;
+  const progress = `<div class="card" style="padding:12px 14px;gap:8px"><div class="row"><b class="grow">التقدم</b><span class="mute">${pct}%</span></div><div class="pbar"><span style="width:${pct}%"></span></div><div class="row mute" style="font-size:12px;justify-content:space-between"><span>مكتملة ومعتمدة ${checked} من ${TOTAL}</span><span>متبقية ${remaining}</span><span>ملاحظات مفتوحة ${inf.open}</span></div></div>`;
   const hint = bad ? `<span class="mute" style="text-align:center;font-size:11px;color:var(--bad)">فيه ${bad} بند غير مطابق بدون وصف أو صورة، كمّلها قبل الإرسال</span>` : '';
   return '<div class="bld-stick">' + header({ title: `استلام الشقة ${esc(id.split('-')[2] || '')}`, sub: esc(id.replace(/^(C\d)-(\d+)-(\d)$/, 'البناية $1 · الطابق $2')), back: 'bldg', right: `<span class="chip ${ST[inf.status][1]}">${ST[inf.status][0]}</span>` }) + '</div>' +
   `<div class="wrap" style="padding-bottom:210px">${staleNote()}${legend}${progress}${secs}</div>
@@ -1251,7 +1252,7 @@ const A = {
     if (reqs.length) { openSheet(`<h3>لا يمكن الاعتماد بعد</h3><span class="mute">المتطلبات المتبقية:</span><ul>${reqs.map(r => `<li>${r}</li>`).join('')}</ul><div class="row acts"><button class="btn" data-a="close">حسناً</button></div>`); return; }
     const inf = aptInfo(id), sn = snagsOf(id), closed = sn.filter(s => s.status === 'closed').length;
     openSheet(`<h3>ملخص الاستلام النهائي</h3><span class="mute lat">${esc(lbl(id))} · ${esc(apLbl(id))}</span>
-    <div class="sum"><div><b>${inf.done} / ${TOTAL}</b><span>بند مفحوص</span></div><div><b>${closed}</b><span>ملاحظة مغلقة</span></div><div><b>${sn.length - closed}</b><span>ملاحظة متبقية</span></div></div>
+    <div class="sum"><div><b>${inf.done} / ${TOTAL}</b><span>بند مكتمل</span></div><div><b>${closed}</b><span>ملاحظة مغلقة</span></div><div><b>${sn.length - closed}</b><span>ملاحظة متبقية</span></div></div>
     <span class="mute">المهندس: ${esc((S.me && S.me.name) || '')} · ${esc(S.email)}</span>
     <div class="row acts"><button class="btn pri grow" data-a="tosig">متابعة للتوقيع</button><button class="btn" data-a="close">إلغاء</button></div>`);
   },

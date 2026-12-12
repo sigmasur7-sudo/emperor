@@ -563,11 +563,20 @@ const BP_SHORT_CSS = `.bs{font-family:"IBM Plex Sans Arabic",system-ui,sans-seri
 .bs .ok{color:#1F7A4D;font-weight:700}
 .bs .prog{color:#8A4204;font-weight:700}
 .bs .no{color:#B42318;font-weight:700}
-.bs .mute{color:#6B6680;font-size:10px}`;
+.bs .mute{color:#6B6680;font-size:10px}
+.bs .ap{border-bottom:1px solid #EAE4F5;padding:5px 2px}
+.bs .ap-h{display:flex;justify-content:space-between;gap:8px;font-size:11px}
+.bs .ap-p{font-weight:800;color:#3B2667}
+.bs .ap-b{font-size:10px;line-height:1.5;margin-top:2px}
+.bs .rem{color:#1E1B26}`;
 function bpStatusLabel(st) { return st === 'done' ? ['مكتمل', 'ok'] : st === 'ready' ? ['جاهز للاعتماد', 'ok'] : st === 'snag' ? ['بانتظار الإصلاح', 'prog'] : ['بانتظار الفحص', 'no']; }
 function bpRing(pc, total) {
   const r = 50, C = 2 * Math.PI * r, dash = C * Math.min(100, pc) / 100;
   return `<svg viewBox="0 0 120 120" width="130" height="130"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#E4DDF2" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#3B2667" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#3B2667">${pc}%</text><text x="60" y="76" text-anchor="middle" font-size="9" fill="#6B6680">نسبة الإنجاز</text></svg>`;
+}
+function bpAptState(x) {
+  if (!ITEMS.length) return 'لا توجد فقرات نشطة';
+  return x.doneItems === ITEMS.length ? 'مكتملة' : bpStatusLabel(x.status)[0];
 }
 function bpShortBlocks(d) {
   const pc = d.total ? Math.round(d.done / d.total * 100) : 0;
@@ -591,13 +600,18 @@ function bpShortBlocks(d) {
     fr += `<tr><td>الطابق ${f}</td><td class="c">${list.length}</td><td class="c">${dn}</td><td class="c">${avg}%</td><td class="c ${fst[1]}">${fst[0]}</td></tr>`;
   }
   blocks.push(`<div class="bs"><h2>تفاصيل الطوابق</h2><table><tr><th>الطابق</th><th class="c">الشقق</th><th class="c">المكتملة</th><th class="c">نسبة الإنجاز</th><th class="c">حالة الطابق</th></tr>${fr}</table></div>`);
-  // الشقق (32 صفاً لكل صفحة)
-  for (let i = 0; i < d.apts.length; i += 32) {
-    const rows = d.apts.slice(i, i + 32).map(x => {
-      const st = bpStatusLabel(x.status);
-      return `<tr><td>${bpEsc(lbl(x.id))}</td><td class="c">${x.fl}</td><td class="c">${x.pc}%</td><td class="c">${ITEMS.length - x.doneItems}</td><td class="c ${st[1]}">${st[0]}</td></tr>`;
+  // الشقق: رقم الشقة والطابق والنسبة، وأسماء الفقرات غير المنجزة فقط (8 شقق لكل كتلة)
+  for (let i = 0; i < d.apts.length; i += 8) {
+    const items = d.apts.slice(i, i + 8).map(x => {
+      const head = `<b>الشقة ${bpEsc(String(x.a))}</b> · الطابق ${x.fl} · ${bpEsc(bpAptState(x))}`;
+      const left = [];
+      for (const sec of x.sections) for (const it of sec.items) if (it.st !== 'done') left.push(it.ar);
+      const body = !ITEMS.length ? '<span class="mute">لا توجد فقرات نشطة في القالب</span>'
+        : x.doneItems === ITEMS.length ? '<span class="ok">مكتملة</span>'
+        : left.length ? `<span class="rem">${left.map((t, k) => `${k + 1}. ${bpEsc(t)}`).join('، ')}</span>` : '<span class="mute">لا توجد فقرات متبقية</span>';
+      return `<div class="ap"><div class="ap-h">${head}<span class="ap-p">${x.pc}%</span></div><div class="ap-b">${body}</div></div>`;
     }).join('');
-    blocks.push(`<div class="bs">${i === 0 ? '<h2>تفاصيل الشقق</h2>' : ''}<table><tr><th>الشقة</th><th class="c">الطابق</th><th class="c">نسبة الإنجاز</th><th class="c">فقرات غير منجزة</th><th class="c">الحالة</th></tr>${rows}</table></div>`);
+    blocks.push(`<div class="bs">${i === 0 ? '<h2>الشقق والأعمال المتبقية</h2>' : ''}${items}</div>`);
   }
   // الملاحظات التي تحتاج متابعة (أهمها 30)
   const follow = [];

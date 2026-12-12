@@ -24,7 +24,12 @@ export function watchAuth(cb) { return onAuthStateChanged(auth, cb); }
 export const login = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
 export const register = async (name, email, pw) => {
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
-  await setDoc(doc(db, 'users', cred.user.uid), { id: cred.user.uid, name: name.trim(), email: email.trim().toLowerCase(), role: 'pending', at: Date.now() });
+  const em = email.trim().toLowerCase();
+  // إذا المهندس دعا هذا الإيميل كزائر، الحساب يصير زائر مباشرة
+  let inv = null;
+  try { const is = await getDoc(doc(db, 'invites', em)); if (is.exists() && is.data().active !== false && is.data().role === 'viewer') inv = is.data(); } catch (e) { /* بدون إنترنت */ }
+  const base = { id: cred.user.uid, name: name.trim(), email: em, at: Date.now() };
+  await setDoc(doc(db, 'users', cred.user.uid), inv ? { ...base, name: name.trim() || inv.name || em.split('@')[0], role: 'viewer', invited: true } : { ...base, role: 'pending' });
   return cred;
 };
 export const logout = () => signOut(auth);

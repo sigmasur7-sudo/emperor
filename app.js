@@ -871,7 +871,7 @@ function vAuth() {
   <div class="err" id="aerr" role="alert"></div>
   <button class="btn pri" type="submit">${m === 'login' ? 'دخول' : m === 'reg' ? 'إنشاء الحساب' : 'إرسال رابط تغيير الرمز'}</button></form>
   <div class="row" style="justify-content:center">${m !== 'login' ? '<button class="lnk" data-a="am" data-m="login">عندي حساب</button>' : '<button class="lnk" data-a="am" data-m="reg">سوّي حساب جديد</button><button class="lnk" data-a="am" data-m="reset">نسيت الرمز</button>'}</div>
-  <span class="mute" style="text-align:center">الفورمن يسوي حساب، والمهندس يوافق عليه من التطبيق.</span></div>`;
+  <span class="mute" style="text-align:center">الفورمن يسوي حساب، والمهندس يوافق عليه من التطبيق. الزائر المدعو: سوّ حساب جديد بنفس الإيميل المدعو فيه، ويدخل مباشرة كزائر.</span></div>`;
 }
 const vMsg = (title, body, out) => `<div class="boot">${logo}<b style="font-size:17px">${title}</b><span class="mute" style="max-width:340px">${body}</span>${out ? '<button class="btn" data-a="logout">تسجيل خروج</button>' : ''}</div>`;
 

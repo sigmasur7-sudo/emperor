@@ -13,10 +13,10 @@ input,textarea{font-family:inherit}
 .wrap{padding:14px 16px 120px;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
-.toast{position:fixed;top:14px;left:16px;right:16px;max-width:398px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:12px;text-align:center;font-size:14px;z-index:99}
+.toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:16px;right:16px;max-width:398px;margin:auto;background:var(--ink);color:#fff;border-radius:16px;padding:12px;text-align:center;font-size:14px;z-index:99}
 
 /* الترويسة */
-.hd{background:var(--card);padding:48px 16px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.hd{background:var(--card);padding:calc(48px + env(safe-area-inset-top,0px)) 16px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .hrow{display:flex;align-items:center;gap:12px}
 .ttl{flex:1;min-width:0;text-align:right}
 .ttl h1{margin:0;font-size:18px;font-weight:700}
@@ -107,11 +107,11 @@ input,textarea{font-family:inherit}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap}
 .thumbs button{padding:0;border:0;background:none;cursor:pointer}
 .thumbs img{width:64px;height:64px;object-fit:cover;border-radius:12px;background:#eee;display:block}
-.foot{position:fixed;bottom:96px;left:0;right:0;max-width:430px;margin:auto;padding:12px 16px;background:linear-gradient(rgba(246,245,250,0),var(--bg) 35%);display:flex;flex-direction:column;gap:6px;z-index:30;pointer-events:none}
+.foot{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom,0px));left:0;right:0;max-width:430px;margin:auto;padding:12px 16px;background:linear-gradient(rgba(246,245,250,0),var(--bg) 35%);display:flex;flex-direction:column;gap:6px;z-index:30;pointer-events:none}
 .foot > *{pointer-events:auto}
 
 /* شريط التنقل */
-.nav{position:fixed;bottom:14px;left:16px;right:16px;max-width:398px;margin:auto;height:68px;background:var(--card);border-radius:24px;box-shadow:0 10px 30px rgba(30,27,38,.12);border:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:0 6px;z-index:40}
+.nav{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:16px;right:16px;max-width:398px;margin:auto;height:68px;background:var(--card);border-radius:24px;box-shadow:0 10px 30px rgba(30,27,38,.12);border:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding:0 6px;z-index:40}
 .nav button{position:relative;flex:1;height:52px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--mute);cursor:pointer;border-radius:18px}
 .nav button.on{background:var(--p2);color:var(--acc);font-weight:700}
 
@@ -288,7 +288,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .bsr-p{font-size:12px;font-weight:700;color:var(--mute);min-width:34px;direction:ltr;text-align:left}
 
 /* الرئيسية: كل الأقسام في شاشة واحدة بدون تمرير */
-.hd{padding:34px 16px 8px}
+.hd{padding:calc(34px + env(safe-area-inset-top,0px)) 16px 8px}
 .hd .logo{width:40px;height:40px;border-radius:13px}
 .ib{width:40px;height:40px;border-radius:13px}
 .dash{padding-top:8px;padding-bottom:98px;gap:8px;overflow:hidden}
@@ -410,7 +410,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 .btn.sm{padding:9px 8px;font-size:12.5px;border-radius:13px;background:var(--p2);color:var(--acc);gap:5px}
 .btn.sm svg{width:14px;height:14px}
 .ic-act .btn.sm{border:0}
-.secnav{position:fixed;bottom:96px;left:0;right:0;max-width:430px;margin:auto;padding:10px 14px;background:linear-gradient(rgba(246,245,250,0),var(--bg) 40%);display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:30;pointer-events:none}
+.secnav{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom,0px));left:0;right:0;max-width:430px;margin:auto;padding:10px 14px;background:linear-gradient(rgba(246,245,250,0),var(--bg) 40%);display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:30;pointer-events:none}
 .secnav .btn{pointer-events:auto;flex:1;padding:12px 8px;font-size:13px}
 .secnav .btn svg{width:16px;height:16px}
 .secdots{font-size:12px;color:var(--mute);font-weight:700;min-width:58px;text-align:center}

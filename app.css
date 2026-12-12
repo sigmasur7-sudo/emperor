@@ -786,3 +786,6 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 .apc.s-ready{background:#E2D4F5;color:var(--acc);border-color:#CFBBEF}
 .apc.dim{opacity:.3}
 @media (min-width:600px){.apc-grid{grid-template-columns:repeat(4,1fr)}}
+
+/* زر تقرير البناية */
+.bp-row{display:flex;gap:8px}

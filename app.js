@@ -648,7 +648,7 @@ function vPerms() {
       <div class="row"><label class="chk"><input type="checkbox" name="pi"${pm.inspect !== false ? ' checked' : ''}> الفحص والملاحظات</label><label class="chk"><input type="checkbox" name="pp"${pm.photos !== false ? ' checked' : ''}> رفع الصور</label></div>
       <div class="row"><label class="chk"><input type="checkbox" name="pa"${act ? ' checked' : ''}> الحساب مفعّل</label></div>
       <span class="mute">صلاحية مؤقتة (اختياري، فاضي = بدون حد)</span>
-      <div class="row"><label class="fld grow"><span class="mute">من</span><input lang="en-GB" type="date" name="pf" value="${fromV}"></label><label class="fld grow"><span class="mute">إلى</span><input lang="en-GB" type="date" name="pe" value="${untilV}"></label></div>
+      <div class="row"><label class="fld grow"><span class="mute">من</span><input lang="en-GB" dir="ltr" type="date" name="pf" value="${fromV}"></label><label class="fld grow"><span class="mute">إلى</span><input lang="en-GB" dir="ltr" type="date" name="pe" value="${untilV}"></label></div>
       <button class="btn pri" data-a="psv" data-u="${esc(u.id)}">حفظ الصلاحيات</button>
     </div>`;
   };
@@ -799,7 +799,7 @@ function closeSheet(next) {
 }
 function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
-  const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة<input lang="en-GB" type="datetime-local" id="due"></label><label class="fld">موعد التذكير<input lang="en-GB" type="datetime-local" id="remind"></label></div>` : '';
+  const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة <span class="dh">(يوم / شهر / سنة)</span><input lang="en-GB" dir="ltr" type="datetime-local" id="due"></label><label class="fld">موعد التذكير <span class="dh">(يوم / شهر / سنة)</span><input lang="en-GB" dir="ltr" type="datetime-local" id="remind"></label></div>` : '';
   openSheet(`<h3>${title}</h3><span class="mute">${sub}</span>${pick}<label class="mute" for="nt">وصف الملاحظة</label><textarea id="nt" placeholder="شنو المشكلة ووين بالضبط">${esc(initial || '')}</textarea>
   <span class="mute">المرفقات (كل صورة أو فيديو يرتبط بهذه الملاحظة فقط)</span><div class="thumbs" id="ph"></div>
   <div class="row"><label class="upl">${ic.list}إضافة صورة<input type="file" accept="image/*" multiple data-up="1"></label><label class="upl">${ic.cam}كاميرا<input type="file" accept="image/*" capture="environment" data-up="1"></label></div>

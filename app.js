@@ -1322,6 +1322,12 @@ sheet.addEventListener('click', async e => {
     if (!s || !s.sigDrawn || !cv) return;
     const data = cv.toDataURL('image/png'); const fn = s.onSave; closeSheet(() => fn(data));
   }
+  // أي زر داخل النافذة غير المعرّف أعلاه (مثل حفظ قسم أو فقرة جديدة) يُمرَّر لجدول الأفعال الرئيسي
+  // مع نفس قواعد الصلاحيات، وإلا يبقى الزر بلا تنفيذ
+  const f = A[a]; if (!f) return;
+  if (S.role === 'viewer' && VIEW_BLOCK.test(a)) { toast('عرض فقط · ما عندك صلاحية التعديل'); return; }
+  if (ENG_ONLY.test(a) && S.role !== 'eng') return;
+  f(t.dataset);
 });
 function confirmSheet(title, body, label, fn) {
   S.sheet = { onSave: fn };
@@ -1366,7 +1372,7 @@ const A = {
   ckAddItemOpen: d => ckFormSheet('فقرة جديدة في القسم', '', 'إضافة', 'ckSaveNewItem', d.s),
   ckSaveNewItem: d => {
     const v = ckVal(); if (!v) return toast('اكتب اسم الفقرة');
-    saveCk(c => { const s = c.sections.find(x => x.id === d.x); if (s) s.items.push({ id: ckNewId('n'), ar: v, en: '', hidden: false }); });
+    saveCk(c => { const s = c.sections.find(x => x.id === d.x); if (s) s.items.push({ id: ckNewId('n'), ar: v, en: '', hidden: false }); }, { label: 'إضافة فقرة' });
     closeSheet(); toast('تمت إضافة الفقرة');
   },
   ckRenItem: d => { const it = IT[d.i]; if (it) ckFormSheet('تعديل اسم الفقرة', it.ar, 'حفظ', 'ckSaveItemName', d.i); },
@@ -1394,7 +1400,7 @@ const A = {
   ckAddSec: () => ckFormSheet('قسم جديد للشقة', '', 'إضافة القسم', 'ckSaveNewSec'),
   ckSaveNewSec: () => {
     const v = ckVal(); if (!v) return toast('اكتب اسم القسم');
-    saveCk(c => c.sections.push({ id: ckNewId('s'), ar: v, en: '', hidden: false, items: [] }));
+    saveCk(c => c.sections.push({ id: ckNewId('s'), ar: v, en: '', hidden: false, items: [] }), { label: 'إضافة قسم' });
     closeSheet(); toast('تمت إضافة القسم');
   },
   ckHidden: () => {

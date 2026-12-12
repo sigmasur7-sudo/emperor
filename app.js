@@ -618,6 +618,10 @@ function groupSubs(list) {
   for (const s of list) { const k = s.v === 'ok' ? ['ok', s.by, s.apt, s.rv ? s.rv.status : ''].join('|') : s.id; (g[k] = g[k] || []).push(s); }
   return Object.values(g).sort((a, b) => (b[0].at || 0) - (a[0].at || 0));
 }
+function rvBig(ids) {
+  if (!ids || !ids.length) return '';
+  return `<button class="rv-big" data-a="lb" data-id="${esc(ids[0])}" data-grp="${esc(ids.join(','))}" aria-label="تكبير الصورة"><img data-ph="${esc(ids[0])}" alt="صورة الملاحظة">${ids.length > 1 ? `<span class="rv-cnt">${ids.length} صور</span>` : ''}</button>`;
+}
 function vReview() {
   const tab = S.v.rt, all = allSubs();
   const list = tab === 'new' ? all.filter(s => !s.rv) : all.filter(s => s.rv).sort((a, b) => (b.rv.at || 0) - (a.rv.at || 0)).slice(0, 80);
@@ -625,8 +629,9 @@ function vReview() {
   return header({ title: 'تحديثات الفورمن', sub: 'تصل مباشرة من تطبيق الفورمن', back: 'home', extra: `<div class="seg"><button class="${tab === 'new' ? 'on' : ''}" data-a="rt" data-t="new">بانتظار الاعتماد ${all.filter(s => !s.rv).length}</button><button class="${tab === 'done' ? 'on' : ''}" data-a="rt" data-t="done">تمت مراجعتها</button></div>` }) +
   `<div class="wrap"><div class="note c-p">${ic.lock} الاعتماد والتعديل والإرجاع من صلاحية المهندس فقط</div>
   ${groups.length ? groups.map(g => { const s = g[0], r = s.rv, ok = s.v === 'ok'; const keys = g.map(x => x.id).join(',');
-    return `<div class="card"><div class="row"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button><b class="grow" style="font-size:13px">${esc(nameOf(s.by))}</b>${r ? `<span class="chip ${r.status === 'ok' ? 'c-ok' : 'c-bad'}">${r.status === 'ok' ? 'تم الاستلام' : 'مرفوضة'}</span>` : `<span class="chip c-wn">جديد</span>`}</div>
-    ${ok ? `<span style="font-size:14px">✓ ${g.length} بند مطابق: <span class="mute">${g.map(x => esc(IT[x.it] ? IT[x.it].ar : '')).join('، ')}</span></span>` : `<div class="rv-loc" data-a="rdet" data-keys="${esc(keys)}"><span class="rv-room">📍 ${esc(roomOf(s.it))}</span><b class="rv-it">${esc(IT[s.it] ? IT[s.it].ar : '')}</b><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="rv-more">عرض التفاصيل والصور</span></div>`}
+    return `<div class="card"><div class="row"><b class="grow" style="font-size:15px">${esc(nameOf(s.by))}</b>${r ? `<span class="chip ${r.status === 'ok' ? 'c-ok' : 'c-bad'}">${r.status === 'ok' ? 'تم الاستلام' : 'مرفوضة'}</span>` : `<span class="chip c-wn">جديد</span>`}</div>
+    <div class="rv-chips"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button>${ok ? '' : `<span class="rv-room">📍 ${esc(roomOf(s.it))}</span>`}</div>
+    ${ok ? `<span style="font-size:14px">✓ ${g.length} بند مطابق: <span class="mute">${g.map(x => esc(IT[x.it] ? IT[x.it].ar : '')).join('، ')}</span></span>` : `<div class="rv-loc" data-a="rdet" data-keys="${esc(keys)}"><b class="rv-it">${esc(IT[s.it] ? IT[s.it].ar : '')}</b>${s.text ? `<span class="rv-txt">${esc(s.text)}</span>` : ''}${rvBig(s.photos)}<span class="rv-more">عرض التفاصيل والصور</span></div>`}
     <span class="mute" style="font-size:11px">${ago(s.at)}${r && r.note ? ' · ملاحظة المهندس: ' + esc(r.note) : ''}</span>
     ${!r ? `<div class="row"><button class="btn ok grow" data-a="rok" data-keys="${esc(keys)}">اعتماد</button><button class="btn grow" data-a="apt" data-id="${esc(s.apt)}">تعديل</button><button class="btn bad grow" data-a="rback" data-keys="${esc(keys)}">إرجاع</button></div>` : ''}</div>`; }).join('') : `<div class="empty">${tab === 'new' ? 'ماكو تحديثات جديدة' : 'لسه ماكو مراجعات'}</div>`}</div>`;
 }

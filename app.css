@@ -712,3 +712,10 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 .rvd-ph img{width:100%;max-height:380px;object-fit:contain;display:block}
 .rvd-meta{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
 .rvd-dec{gap:10px}
+
+/* ---------- بطاقة تحديثات الفورمن (بالشكل الجديد) ---------- */
+.rv-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rv-txt{font-size:14px;line-height:1.7;color:var(--ink)}
+.rv-big{position:relative;display:block;width:100%;padding:0;border:0;background:#EFEDF4;border-radius:18px;overflow:hidden;cursor:zoom-in}
+.rv-big img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.rv-cnt{position:absolute;bottom:10px;left:10px;background:rgba(30,27,38,.7);color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:700}

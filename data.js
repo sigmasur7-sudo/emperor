@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY } from './config.js';
 
@@ -34,7 +34,13 @@ export async function ensureProfile(user) {
   const ref = doc(db, 'users', user.uid);
   const s = await getDoc(ref).catch(() => null);
   if (s && s.exists()) return s.data();
-  const p = { id: user.uid, name: (user.email || '').split('@')[0], email: (user.email || '').toLowerCase(), role: 'pending', at: Date.now() };
+  const email = (user.email || '').toLowerCase();
+  // دعوة الزائر بالإيميل: إذا المهندس دعا هذا الإيميل وكانت الدعوة فعّالة، يصير زائر تلقائياً
+  let inv = null;
+  if (email) { try { const is = await getDoc(doc(db, 'invites', email)); if (is.exists() && is.data().active !== false && is.data().role === 'viewer') inv = is.data(); } catch (e) { /* بدون إنترنت */ } }
+  const p = inv
+    ? { id: user.uid, name: inv.name || email.split('@')[0], email, role: 'viewer', at: Date.now(), invited: true }
+    : { id: user.uid, name: email.split('@')[0], email, role: 'pending', at: Date.now() };
   try { await setDoc(ref, p); } catch (e) { /* ممكن ما في إنترنت */ }
   return p;
 }
@@ -77,3 +83,23 @@ export async function getPhoto(id) {
 export const addAudit = entry => addDoc(collection(db, 'audit'), entry);
 // حذف ملاحظة: المهندس بس (القواعد تمنع غيره)
 export const deleteSnag = id => deleteDoc(doc(db, 'snags', id));
+
+// ===== الزوار (Viewer) =====
+// دعوات الزوار: المفتاح الإيميل بأحرف صغيرة
+export function watchInvites(cb, err) { return onSnapshot(collection(db, 'invites'), (snap) => cb(toMap(snap)), err); }
+export function setInvite(email, data) { const e = email.toLowerCase(); return setDoc(doc(db, 'invites', e), { ...data, email: e, role: 'viewer' }, { merge: true }); }
+export function deleteInvite(email) { return deleteDoc(doc(db, 'invites', email.toLowerCase())); }
+
+// سجل المشاهدة: id = uid + '|' + apt + '|' + item (تكرار المشاهدة يحدّث نفس الوثيقة)
+export function viewId(uid, apt, it) { return uid + '|' + apt + '|' + it; }
+export function watchViews(cb, err) { return onSnapshot(collection(db, 'views'), (snap) => cb(toMap(snap)), err); }
+export function watchMyViews(uid, cb, err) { return onSnapshot(query(collection(db, 'views'), where('uid', '==', uid)), (snap) => cb(toMap(snap)), err); }
+// أول مشاهدة تنشئ الوثيقة، والمشاهدات التالية ترفع العداد وتحدّث آخر وقت فقط
+export async function recordView(v) {
+  const ref = doc(db, 'views', viewId(v.uid, v.apt, v.it));
+  try {
+    await updateDoc(ref, { count: increment(1), last: v.last });
+  } catch (e) {
+    await setDoc(ref, { ...v, count: 1 });
+  }
+}

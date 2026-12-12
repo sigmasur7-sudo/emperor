@@ -69,7 +69,7 @@ const ic = {
   bell: sv(20, '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
   flag: sv(20, '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>')
 };
-const S = { role: null, uid: null, email: '', me: null, apts: {}, snags: {}, subs: {}, users: {}, photos: {}, stale: false, unsubs: [],
+const S = { role: null, uid: null, email: '', me: null, invites: {}, views: {}, myViews: {}, apts: {}, snags: {}, subs: {}, users: {}, photos: {}, stale: false, unsubs: [],
   v: { n: 'home', b: 'C4', apt: null, open: 0, filter: 'all', st: 'open', sb: 'all', rt: 'new' }, draft: {}, sheet: null, busy: false, authMode: 'login' };
 const app = document.getElementById('app'), sheet = document.getElementById('sheet');
 const logo = '<img src="icons/mark.png" alt="شعار Emperor Hills" width="30" height="46">';
@@ -479,10 +479,12 @@ function vSec() {
     const hasN = its.length > 0, folded = hasN && ex[id + '|' + x.id] !== true;
     const anyOpen = its.some(s => s.status === 'open');
     const cnt = its.length === 1 ? '1 ملاحظة' : `${its.length} ملاحظات`;
-    const tog = hasN ? ` data-a="ctog" data-it="${x.id}"` : '';
+    const tog = hasN ? ` data-a="ctog" data-it="${x.id}"` : (S.role === 'viewer' ? ` data-a="vview" data-it="${x.id}"` : '');
+    const seen = S.role === 'viewer' ? viewSeen(id, x.id) : null;
+    const vbadge = seen === null ? '' : `<span class="chip ${seen ? 'c-p' : 'c-wn'} vbadge">${seen ? 'تمت المشاهدة' : 'لم يشاهد'}</span>`;
     const notes = its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('');
     return `<div class="ic${v === 'ok' ? ' is-ok' : v === 'fail' ? ' is-fail' : ''}">
-      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"${tog}><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>${S.role === 'eng' ? `<button class="ck-more ck-sm" data-a="ckItemMenu" data-i="${x.id}" aria-label="خيارات الفقرة">⋮</button>` : ''}
+      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"${tog}><b>${esc(x.ar)}</b><span>${esc(x.en)}</span>${vbadge}</div>${S.role === 'eng' ? `<button class="ck-more ck-sm" data-a="ckItemMenu" data-i="${x.id}" aria-label="خيارات الفقرة">⋮</button>` : ''}
         <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
       ${folded ? `<div class="ic-sum" data-a="ctog" data-it="${x.id}"><span class="chip c-wn">${cnt}</span><span class="chip ${anyOpen ? 'c-wn' : 'c-p'}">${anyOpen ? 'بانتظار الإصلاح' : 'تنتظر فحصك'}</span><span class="ic-more">عرض التفاصيل ‹</span></div>` : notes}
       ${hasN && !folded ? `<div class="ic-sum ic-fold" data-a="ctog" data-it="${x.id}"><span class="ic-more">طيّ البطاقة ›</span></div>` : ''}
@@ -721,13 +723,71 @@ function vPerms() {
 }
 
 function vUsers() {
-  const us = Object.values(S.users).filter(u => !D.isEngEmail(u.email)).sort((a, b) => (a.role === 'pending' ? -1 : 1) - (b.role === 'pending' ? -1 : 1) || (b.at || 0) - (a.at || 0));
+  const us = Object.values(S.users).filter(u => !D.isEngEmail(u.email) && !u.invited).sort((a, b) => (a.role === 'pending' ? -1 : 1) - (b.role === 'pending' ? -1 : 1) || (b.at || 0) - (a.at || 0));
   const RL = { pending: ['بانتظار موافقتك', 'c-wn'], fore: ['فورمن مفعّل', 'c-ok'], blocked: ['موقوف', 'c-bad'], removed: ['محذوف · بياناته محفوظة', 'c-bad'] };
   return header({ title: 'الحسابات', sub: 'وافق على حسابات الفورمنية أو أوقفها', back: 'home' }) +
   `<div class="wrap"><div class="ck-tools"><button class="btn pri grow" data-a="shareApp">مشاركة رابط التطبيق</button><button class="btn grow" data-a="copyApp">نسخ الرابط</button></div>
   <div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويطلع هنا حتى توافق عليه.</div>
+  ${viewerBlock()}
+  <div class="h2"><h2>الفورمنية</h2></div>
   ${us.length ? us.map(u => { const r = RL[u.removed ? 'removed' : u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
     <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role === 'fore' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}${u.role !== 'pending' && !u.removed ? `<button class="btn bad grow" data-a="uremove" data-u="${esc(u.id)}">حذف الفورمن</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
+}
+
+/* ---------- الزوار (Viewer) ---------- */
+const viewerTotal = () => B.length * FL * AP * ITEMS.length;
+const viewSeen = (apt, it) => !!S.myViews[D.viewId(S.uid, apt, it)];
+const fmtDT = t => t ? new Date(t).toLocaleString('ar-IQ') : 'ما في';
+// تسجيل المشاهدة: مرة واحدة لكل بند، وكل فتح بعدها يرفع العداد ويحدّث آخر وقت
+function trackView(apt, it) {
+  if (S.role !== 'viewer' || !S.uid) return;
+  const now = Date.now(), k = apt + '|' + it; S._vt = S._vt || {};
+  if (S._vt[k] && now - S._vt[k] < 3000) return; // يمنع التكرار من نقرات متتالية
+  S._vt[k] = now;
+  const sec = SECS.find(sc => sc.items.some(x => x.id === it)) || {}, item = IT[it] || {};
+  D.recordView({ uid: S.uid, name: (S.me && S.me.name) || S.email, apt, aptLbl: lbl(apt), sec: sec.id || '', secAr: sec.ar || '', it, itAr: item.ar || '', first: now, last: now })
+    .catch(() => toast('ما انسجلت المشاهدة، تأكد من الإنترنت'));
+}
+function vVHome() {
+  const mine = Object.values(S.myViews).filter(v => v.uid === S.uid);
+  const total = viewerTotal(), uniq = mine.length, pct = total ? Math.round(uniq / total * 100) : 0;
+  const last = mine.reduce((m, v) => Math.max(m, v.last || 0), 0);
+  return header({ title: 'أهلاً ' + esc((S.me && S.me.name) || ''), sub: 'زائر · عرض فقط', right: `<button class="ib" data-a="menu" aria-label="القائمة" data-tip="تسجيل الخروج">${ic.menu}</button>` }) +
+  `<div class="wrap">${staleNote()}
+  <div class="tiles"><div class="tile"><b style="color:var(--p2)">${pct}%</b><span>نسبة المشاهدة</span></div><div class="tile"><b>${uniq}</b><span>بند شفته</span></div><div class="tile"><b>${Math.max(0, total - uniq)}</b><span>ما شفته</span></div></div>
+  <div class="note c-p">${ic.lock} صلاحيتك عرض فقط. ما تكدر تعدّل أو تعتمد أو تضيف ملاحظات. كل بند تفتحه يتسجل باسمك.</div>
+  <div class="h2"><h2>البنايات</h2></div>
+  <button class="btn pri" data-a="go" data-n="blds">عرض البنايات</button>
+  ${last ? `<span class="mute lat">آخر مشاهدة: ${esc(fmtDT(last))}</span>` : ''}</div>`;
+}
+function vVMon() {
+  const vs = Object.values(S.users).filter(u => u.invited), total = viewerTotal();
+  const byUid = {}; Object.values(S.views).forEach(v => { (byUid[v.uid] = byUid[v.uid] || []).push(v); });
+  return header({ title: 'متابعة الزوار', sub: 'نسبة المشاهدة لكل زائر', back: 'users' }) +
+  `<div class="wrap">${vs.length ? '' : '<div class="empty">ما في زوار بعد. أضف زائر من صفحة الحسابات.</div>'}
+  ${vs.map(u => {
+    const list = (byUid[u.id] || []).slice().sort((a, b) => (b.last || 0) - (a.last || 0));
+    const uniq = list.length, cnt = list.reduce((n, v) => n + (v.count || 1), 0), pct = total ? Math.round(uniq / total * 100) : 0;
+    const apts = new Set(list.map(v => v.apt)).size, secs = new Set(list.map(v => v.sec)).size;
+    const st = u.removed ? ['محذوف · سجله محفوظ', 'c-bad'] : u.active === false ? ['موقوف', 'c-bad'] : ['مفعّل', 'c-ok'];
+    return `<div class="card"><div class="row"><b class="grow">${esc(u.name || '')}</b><span class="chip ${st[1]}">${st[0]}</span></div>
+    <span class="mute lat">${esc(u.email || '')}</span>
+    <div class="tiles"><div class="tile"><b style="color:var(--p2)">${pct}%</b><span>نسبة المشاهدة</span></div><div class="tile"><b>${uniq}</b><span>بند مشاهد</span></div><div class="tile"><b>${Math.max(0, total - uniq)}</b><span>لم يشاهد</span></div></div>
+    <span class="mute lat">إجمالي المشاهدات: ${cnt} · شقق: ${apts} · أقسام: ${secs} · آخر نشاط: ${esc(fmtDT(list[0] && list[0].last))}</span>
+    <details class="vh"><summary class="btn">سجل المشاهدات (${list.length})</summary>
+    ${list.slice(0, 300).map(v => `<div class="note col"><b>${esc(v.aptLbl || lbl(v.apt))} · ${esc(v.itAr || '')}</b><span class="mute lat">${esc(v.secAr || '')} · أول: ${esc(fmtDT(v.first || v.last))} · آخر: ${esc(fmtDT(v.last))} · عدد المرات: ${v.count || 1}</span></div>`).join('')}
+    </details></div>`; }).join('')}</div>`;
+}
+function viewerBlock(us) {
+  const invs = Object.values(S.invites).filter(i => !Object.values(S.users).some(u => (u.email || '').toLowerCase() === (i.email || '').toLowerCase()));
+  const vws = Object.values(S.users).filter(u => u.invited);
+  return `<div class="h2"><h2>الزوار</h2></div>
+  <div class="note c-p">الزائر يشوف كل شيء بالتطبيق بدون تعديل. ادخل اسمه وإيميله، وإذا سجّل بنفس الإيميل يصير زائر تلقائياً.</div>
+  <div class="card"><input id="vi-name" placeholder="اسم الزائر"><input id="vi-email" type="email" placeholder="الإيميل" dir="ltr"><button class="btn pri" data-a="vInvSave">إضافة زائر</button></div>
+  ${invs.map(i => `<div class="card"><div class="row"><b class="grow">${esc(i.name || '')}</b><span class="chip c-wn">بانتظار التسجيل</span></div><span class="mute lat">${esc(i.email)}</span><div class="row"><button class="btn bad grow" data-a="vInvDel" data-e="${esc(i.email)}">حذف الدعوة</button></div></div>`).join('')}
+  ${vws.map(u => { const off = u.removed || u.active === false; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || '')}</b><span class="chip ${u.removed ? 'c-bad' : off ? 'c-bad' : 'c-ok'}">${u.removed ? 'محذوف · سجله محفوظ' : off ? 'موقوف' : 'زائر مفعّل'}</span></div><span class="mute lat">${esc(u.email || '')}</span>
+    <div class="row">${u.removed ? '' : off ? `<button class="btn ok grow" data-a="vEnable" data-u="${esc(u.id)}">تفعيل</button>` : `<button class="btn grow" data-a="vDisable" data-u="${esc(u.id)}">إيقاف</button>`}${u.removed ? '' : `<button class="btn bad grow" data-a="vDel" data-u="${esc(u.id)}" data-e="${esc(u.email || '')}">حذف</button>`}</div></div>`; }).join('')}
+  <button class="btn" data-a="go" data-n="vmon">متابعة الزوار والمشاهدات</button>`;
 }
 
 /* ---------- شاشات الفورمن ---------- */
@@ -821,11 +881,13 @@ function render() {
   if (S.role === 'out') { app.innerHTML = vAuth(); return; }
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
+  if (S.role === 'viewer' && !VIEWER_VIEWS.includes(S.v.n)) S.v.n = 'vhome';
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
+  const map = { vhome: vVHome, vmon: vVMon, home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
-  const showNav = ['home', 'fhome', 'blds'].includes(v);
-  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
+  const showNav = S.role !== 'viewer' && ['home', 'fhome', 'blds'].includes(v);
+  app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : S.role === 'viewer' ? vVHome : vHome))() + (showNav ? nav() : '');
+  if (S.role === 'viewer') app.querySelectorAll('[data-a]').forEach(el => { if (VIEW_BLOCK.test(el.dataset.a)) el.remove(); });
   requestAnimationFrame(fitHome);
   if (S._keep) window.scrollTo(0, y);
   S._keep = false;
@@ -1207,7 +1269,10 @@ function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || 
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
-const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role)$/;
+const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvSave|vInvDel|vEnable|vDisable|vDel)$/;
+// أفعال الكتابة اللي الزائر ما يكدر يستخدمها (الواجهة تخفيها، والمعالج يمنعها، والقواعد تمنعها بالسيرفر)
+const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvSave|vInvDel|vEnable|vDisable|vDel)$/;
+const VIEWER_VIEWS = ['vhome', 'blds', 'bldg', 'sec', 'apt', 'snags'];
 const APP_URL = 'https://sigmasur7-sudo.github.io/emperor/';
 function copyAppLink() {
   const fallback = () => {
@@ -1314,7 +1379,8 @@ const A = {
   apt: d => { S.v.apt = d.id; S.v.open = 0; go('apt'); },
   open: d => { const si = +d.si; S.v.open = S.v.open === si ? -1 : si; go(S.v.n, true); },
   ni: d => { S.v.ni = S.v.ni === d.it ? null : d.it; go(S.v.n, true); },
-  ctog: d => { const k = S.v.apt + '|' + d.it; S.v.ex = S.v.ex || {}; S.v.ex[k] = S.v.ex[k] !== true; go('sec', true); },
+  ctog: d => { const k = S.v.apt + '|' + d.it; S.v.ex = S.v.ex || {}; S.v.ex[k] = S.v.ex[k] !== true; if (S.v.ex[k] && S.role === 'viewer') trackView(S.v.apt, d.it); go('sec', true); },
+  vview: d => { if (S.role === 'viewer') trackView(S.v.apt, d.it); },
   notifs: () => openSheet(`<div class="sh-head"><h3>الإشعارات</h3><span class="mute">آخر النشاطات في التطبيق</span></div><div class="sh-list">${recentActs(12).map(e => `<div class="act"><span class="adot"></span><div class="grow"><b>${e.t}</b><span class="mute">${esc(e.d)}</span></div><span class="mute">${ago(e.at)}</span></div>`).join('') || '<span class="mute">ما فيه نشاط بعد</span>'}</div><div class="sh-foot"><button class="btn pri" data-a="close">إغلاق</button></div>`, 'tall'),
   sec: d => { S.v.sec = +d.si; go('sec'); },
   secnav: d => { S.v.sec = Math.min(SECS.length - 1, Math.max(0, (S.v.sec || 0) + +d.d)); go('sec', false, true); },
@@ -1354,6 +1420,27 @@ const A = {
     copyAppLink();
   },
   copyApp: () => copyAppLink(),
+  vInvSave: async () => {
+    const n = (document.getElementById('vi-name') || {}).value || '', e = ((document.getElementById('vi-email') || {}).value || '').trim().toLowerCase();
+    if (!e || !/^\S+@\S+\.\S+$/.test(e)) return toast('اكتب إيميل صحيح');
+    if (D.isEngEmail(e)) return toast('هذا إيميل مهندس، ما يحتاج دعوة');
+    const ex = Object.values(S.users).find(u => (u.email || '').toLowerCase() === e);
+    if (ex && ex.role === 'fore' && !ex.removed) return toast('هذا الإيميل عنده حساب فورمن فعّال');
+    try {
+      await D.setInvite(e, { name: n.trim() || e.split('@')[0], active: true, createdAt: Date.now(), createdBy: S.email });
+      // إذا الإيميل سجّل قبل الدعوة، نحوّل حسابه لزائر مباشرة
+      if (ex) await D.updateUser(ex.id, { role: 'viewer', invited: true, active: true, removed: false, removedAt: null, removedBy: null, name: n.trim() || ex.name || e.split('@')[0] });
+      document.getElementById('vi-name').value = ''; document.getElementById('vi-email').value = '';
+      toast('تم إضافة الزائر');
+    } catch (er) { fail(er); }
+  },
+  vInvDel: d => confirmSheet('حذف دعوة الزائر', 'الإيميل ما يقدر يسجل كزائر بعد.', 'حذف الدعوة', () => { D.deleteInvite(d.e).then(() => toast('تم حذف الدعوة')).catch(fail); }),
+  vEnable: d => { D.updateUser(d.u, { active: true }).then(() => toast('تم تفعيل الزائر')).catch(fail); },
+  vDisable: d => { D.updateUser(d.u, { active: false }).then(() => toast('تم إيقاف الزائر · سجل مشاهداته محفوظ')).catch(fail); },
+  vDel: d => confirmSheet('حذف الزائر', 'يتحول حسابه لمحذوف ويختفي من القائمة، وسجل مشاهداته يبقى محفوظ ولا ينحذف. تقدر تعيد دعوته بالإيميل نفسه.', 'حذف الزائر', () => {
+    D.updateUser(d.u, { role: 'blocked', active: false, removed: true, removedAt: Date.now(), removedBy: S.email })
+      .then(() => { D.deleteInvite(d.e).catch(() => {}); toast('تم حذف الزائر'); }).catch(fail);
+  }),
   eok: d => {
     const id = S.v.apt, inf = aptInfo(id), cur = inf.res[d.it];
     const open = snagsOf(id).filter(s => s.it === d.it && s.status !== 'closed');
@@ -1442,6 +1529,7 @@ app.addEventListener('click', e => {
   if (S.tipFired) { S.tipFired = false; return; }
   const t = e.target.closest('[data-a]'); if (!t || t.disabled) return;
   const f = A[t.dataset.a]; if (!f) return;
+  if (S.role === 'viewer' && VIEW_BLOCK.test(t.dataset.a)) { toast('عرض فقط · ما عندك صلاحية التعديل'); return; }
   if (ENG_ONLY.test(t.dataset.a) && S.role !== 'eng') return;
   if (LOCK_ACT.test(t.dataset.a) && lockedFor(t.dataset.a, t.dataset)) return;
   f(t.dataset);
@@ -1483,8 +1571,12 @@ function startData() {
   S.unsubs.push(D.watchChecklist(cfg => { applyChecklist(cfg); render(); }, () => { applyChecklist(null); render(); }));
   S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err, sc));
   S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err, sc));
-  if (S.role === 'eng') { S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err)); }
-  else S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err, ['by', '==', S.uid]));
+  if (S.role === 'eng') {
+    S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err));
+    S.unsubs.push(D.watchViews(m => { S.views = m; render(); }, err)); S.unsubs.push(D.watchInvites(m => { S.invites = m; render(); }, err));
+  } else if (S.role === 'viewer') {
+    S.unsubs.push(D.watchMyViews(S.uid, m => { S.myViews = m; render(); }, err));
+  } else S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err, ['by', '==', S.uid]));
 }
 window.addEventListener('online', () => { S.stale = false; render(); });
 window.addEventListener('offline', () => { S.stale = true; render(); });
@@ -1514,8 +1606,10 @@ else {
       if (p) S.me = p;
       const prev = S.role;
       const r = D.isEngEmail(S.email) ? 'eng' : (S.me && S.me.role) || 'pending';
-      S.role = r === 'eng' ? 'eng' : r === 'fore' ? 'fore' : r === 'blocked' ? 'blocked' : 'pending';
-      if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore') { S.v.n = S.role === 'fore' ? 'fhome' : 'home'; startData(); } }
+      // الزائر الموقوف أو المحذوف يُعامل كحساب موقوف
+      const vOff = r === 'viewer' && !!S.me && (S.me.active === false || S.me.removed === true);
+      S.role = r === 'eng' ? 'eng' : r === 'fore' ? 'fore' : (r === 'viewer' && !vOff) ? 'viewer' : (r === 'blocked' || vOff) ? 'blocked' : 'pending';
+      if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore' || S.role === 'viewer') { S.v.n = S.role === 'fore' ? 'fhome' : S.role === 'viewer' ? 'vhome' : 'home'; startData(); } }
       const sk = S.role === 'fore' ? JSON.stringify([S.me.buildings || [], S.me.perms || {}, S.me.active, S.me.from, S.me.until]) : '';
       if (S.role === 'fore' && prev === 'fore' && sk !== S.scopeKey) { stop(); startData(); }
       S.scopeKey = sk;

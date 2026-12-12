@@ -1,5 +1,5 @@
 // يخلي التطبيق ينفتح حتى بدون إنترنت. غيّر الرقم بعد أي تحديث حتى تنزل النسخة الجديدة.
-const CACHE = 'emperor-v64';
+const CACHE = 'emperor-v65';
 // إشعارات الدفع بالخلفية (FCM). إعدادات المشروع نفس config.js
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 firebase.initializeApp({ apiKey: 'AIzaSyCWO_I-7fUpypKWahxWwbTfZGlvMPbgHUY', authDomain: 'emperor-72de6.firebaseapp.com', projectId: 'emperor-72de6', storageBucket: 'emperor-72de6.firebasestorage.app', messagingSenderId: '271870279904', appId: '1:271870279904:web:2e6186807e53e03fb55085' });

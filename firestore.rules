@@ -14,6 +14,18 @@ service cloud.firestore {
         && request.time.toMillis() >= get(userDoc()).data.get('from', 0)
         && request.time.toMillis() < get(userDoc()).data.get('until', 9999999999999);
     }
+    // الزائر: صلاحية عرض فقط، مفعّل وغير موقوف
+    function isViewer() {
+      return signed() && exists(userDoc()) && get(userDoc()).data.role == 'viewer'
+        && get(userDoc()).data.get('active', true) == true
+        && get(userDoc()).data.get('removed', false) == false;
+    }
+    // دعوة فعّالة لإيميل المستخدم الحالي (تُستخدم عند التسجيل لأول مرة)
+    function hasInvite() {
+      return signed() && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('active', true) == true
+        && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.role == 'viewer';
+    }
     function myB() { return get(userDoc()).data.get('buildings', []); }
     function inScope(b) { return fOk() && b in myB(); }
     function fPerm(k) { return fOk() && get(userDoc()).data.get('perms', {}).get(k, true) == true; }
@@ -21,16 +33,18 @@ service cloud.firestore {
     // الحسابات: كل شخص يسوي حسابه بحالة "بانتظار"، والمهندس بس يفعّل أو يوقف ويحدد الصلاحيات
     match /users/{uid} {
       allow read: if isEng() || (signed() && request.auth.uid == uid);
-      allow create: if signed() && request.auth.uid == uid && request.resource.data.role == 'pending';
+      allow create: if signed() && request.auth.uid == uid
+                    && (request.resource.data.role == 'pending'
+                        || (request.resource.data.role == 'viewer' && hasInvite()));
       allow update, delete: if isEng();
     }
     // الشقق والملاحظات: المهندس يكتب، والفورمن يقرأ بنايات نطاقه فقط
     match /apts/{id} {
-      allow read: if isEng() || inScope(resource.data.building);
+      allow read: if isEng() || isViewer() || inScope(resource.data.building);
       allow write: if isEng();
     }
     match /snags/{id} {
-      allow read: if isEng() || inScope(resource.data.building);
+      allow read: if isEng() || isViewer() || inScope(resource.data.building);
       allow write: if isEng();
     }
     // إرسالات الفورمن: يسوي جديد بس داخل بنايات نطاقه، وما يكدر يعدّل أو يحذف
@@ -57,9 +71,24 @@ service cloud.firestore {
       allow read: if signed();
       allow write: if isEng();
     }
+    // دعوات الزوار: المهندس يدير، والإيميل صاحب الدعوة يقرأ دعوته فقط
+    match /invites/{email} {
+      allow read: if isEng() || (signed() && request.auth.token.email.lower() == email);
+      allow write: if isEng();
+    }
+    // سجل مشاهدة الزوار: الزائر يسجل مشاهدته هو فقط (أول مرة ينشئ، بعدها يرفع العداد ويحدّث آخر وقت)
+    // المهندس يقرأ الكل، وما أحد يحذف السجل (يبقى بعد إيقاف الزائر أو حذفه)
+    match /views/{id} {
+      allow read: if isEng() || (signed() && resource.data.uid == request.auth.uid);
+      allow create: if isViewer() && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.count == 1;
+      allow update: if isViewer() && resource.data.uid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'last']);
+      allow delete: if false;
+    }
     // الصور (مضغوطة، أقل من 1 ميغا): الفورمن يرفع ويقرأ داخل نطاقه فقط
     match /photos/{id} {
-      allow read: if isEng() || inScope(resource.data.building);
+      allow read: if isEng() || isViewer() || inScope(resource.data.building);
       allow create: if (isEng() || (fPerm('photos') && inScope(request.resource.data.building)))
                     && request.resource.data.by == request.auth.uid
                     && request.resource.data.data is string && request.resource.data.data.size() < 1000000;

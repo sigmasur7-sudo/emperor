@@ -244,34 +244,44 @@ function vBldg() {
     bld: sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>'),
     back: sv(20, '<path d="M15 18l-6-6 6-6"/>')
   };
-  const defs = [['done', 'مكتملة', i.done, 'c-done', I.check], ['ready', 'جاهزة للاعتماد', i.ready, 'c-ready', I.check], ['snag', 'بانتظار الإصلاح', i.snag, 'c-snag', I.wrench], ['pend', 'بانتظار الفحص', i.pend, 'c-pend', I.search]];
-  const stats = defs.map(([k, l, n, c, ico]) => `<button class="bst s-${k}${f === k ? ' sel' : ''}" data-a="filter" data-f="${f === k ? 'all' : k}" aria-pressed="${f === k}"><span class="bst-top"><b>${n}</b><span class="bst-ico">${ico}</span></span><span>${l}</span></button>`).join('');
-  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['ready', 'جاهزة للاعتماد'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
+  const arUp = sv(14, '<path d="M12 19V5M6 11l6-6 6 6"/>'), arDn = sv(14, '<path d="M12 5v14M6 13l6 6 6-6"/>');
   let fo = S.v.fo;
   if (!fo) { try { fo = localStorage.getItem('emp_floor_order'); } catch (e) { fo = null; } }
   fo = fo === 'asc' ? 'asc' : 'desc';
   S.v.fo = fo;
   const fArr = Array.from({ length: FL }, (_, k) => k);
   const fOrder = fo === 'asc' ? fArr : fArr.slice().reverse();
-  const arUp = sv(14, '<path d="M12 19V5M6 11l6-6 6 6"/>'), arDn = sv(14, '<path d="M12 5v14M6 13l6 6 6-6"/>');
   const floorHead = `<div class="flr-head"><h2>الطوابق</h2><div class="flr-seg" role="group" aria-label="ترتيب الطوابق"><button class="${fo === 'asc' ? 'on' : ''}" data-a="floorOrder" data-o="asc" aria-pressed="${fo === 'asc'}">${arUp}تصاعدي</button><button class="${fo === 'desc' ? 'on' : ''}" data-a="floorOrder" data-o="desc" aria-pressed="${fo === 'desc'}">${arDn}تنازلي</button></div></div>`;
   let floors = '';
   for (const fl of fOrder) {
-    let cells = '', dn = 0;
-    for (let a = 1; a <= AP; a++) {
-      const id = b + '-' + fl + '-' + a, s = aptInfo(id).status;
-      if (s === 'done') dn++;
-      cells += `<button class="bcell s-${s}${f !== 'all' && f !== s ? ' dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`;
-    }
-    floors += `<div class="bfl"><div class="bfl-h"><span class="bfl-t">${I.layers}الطابق ${fl}</span><span class="bfl-p"><span class="bfl-bar"><i style="width:${Math.round(dn / AP * 100)}%"></i></span>${dn} / ${AP} مكتملة</span></div><div class="bfl-cells">${cells}</div></div>`;
+    let dn = 0;
+    for (let a = 1; a <= AP; a++) if (aptInfo(b + '-' + fl + '-' + a).status === 'done') dn++;
+    floors += `<button class="flr-card" data-a="flr" data-fl="${fl}" aria-label="الطابق ${fl} - ${dn} من ${AP} شقق مكتملة"><span class="flr-n">${I.layers}<b>الطابق ${fl}</b></span><span class="flr-p"><span class="bfl-bar"><i style="width:${Math.round(dn / AP * 100)}%"></i></span>${dn} / ${AP} مكتملة</span>${I.back.replace('<path d="M15 18l-6-6 6-6"/>', '<path d="M9 6l6 6-6 6"/>')}</button>`;
   }
   const art = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
-  return `<div class="bld-stick"><div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div><div class="pills">${pills}</div></div>
+  return `<div class="bld-stick"><div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طوابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div></div>
   <div class="bwrap bld-wrap">${staleNote()}
-    <div class="bstats">${stats}</div>
-    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-ready"></i>جاهزة للاعتماد</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
     ${floorHead}
-    ${floors}
+    <div class="flr-list">${floors}</div>
+  </div>`;
+}
+
+/* صفحة الطابق: شققه فقط */
+function vFloor() {
+  const b = S.v.b, fl = S.v.fl != null ? S.v.fl : Number(String(S.v.apt || '').split('-')[1] || 0), f = S.v.filter, i = bInfo(b);
+  const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const back = sv(20, '<path d="M15 18l-6-6 6-6"/>'), layers = sv(14, '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>');
+  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['ready', 'جاهزة للاعتماد'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
+  let dn = 0, cells = '';
+  for (let a = 1; a <= AP; a++) {
+    const id = b + '-' + fl + '-' + a, s = aptInfo(id).status;
+    if (s === 'done') dn++;
+    cells += `<button class="bcell s-${s}${f !== 'all' && f !== s ? ' dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`;
+  }
+  return `<div class="bld-stick"><div class="bhead"><div class="bhead-row"><span class="bhead-ico">${layers}</span><div class="bhead-txt"><h1>الطابق ${fl}</h1><span>البناية ${b} · ${AP} شقق · ${dn} / ${AP} مكتملة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${back}</button></div></div><div class="pills">${pills}</div></div>
+  <div class="bwrap bld-wrap">${staleNote()}
+    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-ready"></i>جاهزة للاعتماد</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
+    <div class="bfl"><div class="bfl-h"><span class="bfl-t">${layers}الشقق</span><span class="bfl-p">ترتيب تصاعدي</span></div><div class="bfl-cells">${cells}</div></div>
   </div>`;
 }
 
@@ -449,7 +459,7 @@ function vApt() {
     return `<div class="sc-wrap"><button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>${S.role === 'eng' ? `<button class="ck-more" data-a="ckMenu" data-s="${esc(sec.id)}" aria-label="خيارات القسم">⋮</button>` : ''}</div>`;
   }).join('');
   const reqs = inf.approved ? [] : aptReqs(id), can = reqs.length === 0;
-  return `<div class="bld-stick"><div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div></div>
+  return `<div class="bld-stick"><div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="flr" aria-label="رجوع">${chevL}</button></div></div></div>
   <div class="bwrap" style="padding-bottom:${can || inf.approved ? 190 : 24}px">${staleNote()}
     ${pend ? `<button class="note c-p" data-a="go" data-n="review"><span class="grow">${pend} تحديث من الفورمن على هذي الشقة بانتظارك</span>${ic.chev}</button>` : ''}
     <div class="apcard">${ring(pct, 84, '#ECE6FA', '#6B4AA8', pct + '%', 'var(--acc)')}<div class="ap-txt"><b>نسبة إنجاز الشقة</b><span>${inf.done} / ${TOTAL} بند مكتمل</span></div></div>
@@ -882,7 +892,7 @@ function render() {
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   if (S.role === 'viewer' && !VIEWER_VIEWS.includes(S.v.n)) S.v.n = 'vhome';
   const v = S.v.n;
-  const map = { vhome: vVHome, vmon: vVMon, home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
+  const map = { vhome: vVHome, vmon: vVMon, flr: vFloor, home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
   const showNav = S.role !== 'viewer' && ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : S.role === 'viewer' ? vVHome : vHome))() + (showNav ? nav() : '');
@@ -1271,7 +1281,7 @@ function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it
 const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvDel|vEnable|vDisable|vDel|secApproveAll)$/;
 // أفعال الكتابة اللي الزائر ما يكدر يستخدمها (الواجهة تخفيها، والمعالج يمنعها، والقواعد تمنعها بالسيرفر)
 const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvDel|vEnable|vDisable|vDel|secApproveAll)$/;
-const VIEWER_VIEWS = ['vhome', 'blds', 'bldg', 'sec', 'apt', 'snags'];
+const VIEWER_VIEWS = ['vhome', 'blds', 'bldg', 'flr', 'sec', 'apt', 'snags'];
 const APP_URL = 'https://sigmasur7-sudo.github.io/emperor/';
 function copyAppLink() {
   const fallback = () => {
@@ -1344,6 +1354,7 @@ const A = {
   },
 
   go: d => { if (d.back && goBack()) return; go(d.n); },
+  flr: d => { S.v.fl = Number(d.fl); go('flr'); },
   am: d => { S.authMode = d.m; render(); },
   logout: () => D.logout(),
   menu: () => openSheet(`<h3>${esc((S.me && S.me.name) || '')}</h3><span class="mute lat">${esc(S.email)}</span>

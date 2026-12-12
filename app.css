@@ -740,3 +740,11 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 .ck-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ECE8F4}
 .ck-tools{display:flex;gap:8px;margin-top:12px;width:100%}
 .ck-tools .btn{min-height:50px}
+
+/* الطوابق: قائمة بطاقات، كل بطاقة تفتح شقق الطابق */
+.flr-list{display:flex;flex-direction:column;gap:10px}
+.flr-card{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px 14px;font:inherit;text-align:right;cursor:pointer;box-shadow:0 4px 12px rgba(59,38,103,.05);color:inherit}
+.flr-card:active{transform:scale(.99)}
+.flr-n{display:inline-flex;align-items:center;gap:6px;color:var(--acc);font-size:15px;font-weight:800;flex:1;min-width:0}
+.flr-p{display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap}
+.flr-card svg{color:var(--mute);flex:0 0 auto}

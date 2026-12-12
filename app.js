@@ -266,24 +266,46 @@ function vBldg() {
   </div>`;
 }
 
-/* صفحة الطابق: شققه فقط */
+/* صفحة الطابق: شققه فقط، بتصميم بطاقات */
 function vFloor() {
-  const b = S.v.b, fl = S.v.fl != null ? S.v.fl : Number(String(S.v.apt || '').split('-')[1] || 0), f = S.v.filter, i = bInfo(b);
+  const b = S.v.b, fl = S.v.fl != null ? Number(S.v.fl) : Number(String(S.v.apt || '').split('-')[1] || 0);
+  const f = S.v.filter || 'all', ord = S.v.aord === 'desc' ? 'desc' : 'asc', q = (S.v.aq || '').trim();
   const sv = (p, d) => `<svg width="${p}" height="${p}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const back = sv(20, '<path d="M15 18l-6-6 6-6"/>'), layers = sv(14, '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>');
-  const pills = [['all', 'الكل'], ['done', 'مكتملة'], ['ready', 'جاهزة للاعتماد'], ['snag', 'بانتظار الإصلاح'], ['pend', 'بانتظار الفحص']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="filter" data-f="${k}">${l}</button>`).join('');
-  let dn = 0, cells = '';
+  const back = sv(20, '<path d="M15 18l-6-6 6-6"/>'), layers = sv(18, '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>');
+  const arUp = sv(14, '<path d="M12 19V5M6 11l6-6 6 6"/>'), arDn = sv(14, '<path d="M12 5v14M6 13l6 6 6-6"/>'), srch = sv(16, '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>');
+  const list = [];
+  let dn = 0, itemsDone = 0;
   for (let a = 1; a <= AP; a++) {
-    const id = b + '-' + fl + '-' + a, s = aptInfo(id).status;
-    if (s === 'done') dn++;
-    cells += `<button class="bcell s-${s}${f !== 'all' && f !== s ? ' dim' : ''}" data-a="apt" data-id="${id}" aria-label="الطابق ${fl} الشقة ${a} - ${ST[s][0]}">${a}</button>`;
+    const id = b + '-' + fl + '-' + a, inf = aptInfo(id);
+    if (inf.status === 'done') dn++;
+    itemsDone += inf.done;
+    list.push({ a, id, s: inf.status, pc: ITEMS.length ? Math.round(inf.done / ITEMS.length * 100) : 0 });
   }
-  return `<div class="bld-stick"><div class="bhead"><div class="bhead-row"><span class="bhead-ico">${layers}</span><div class="bhead-txt"><h1>الطابق ${fl}</h1><span>البناية ${b} · ${AP} شقق · ${dn} / ${AP} مكتملة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${back}</button></div></div><div class="pills">${pills}</div></div>
-  <div class="bwrap bld-wrap">${staleNote()}
-    <div class="blegend"><span><i class="dot d-done"></i>مكتملة (معتمدة)</span><span><i class="dot d-ready"></i>جاهزة للاعتماد</span><span><i class="dot d-snag"></i>بانتظار الإصلاح</span><span><i class="dot d-pend"></i>بانتظار الفحص</span></div>
-    <div class="bfl"><div class="bfl-h"><span class="bfl-t">${layers}الشقق</span><span class="bfl-p">ترتيب تصاعدي</span></div><div class="bfl-cells">${cells}</div></div>
+  const total = AP * ITEMS.length, pct = total ? Math.round(itemsDone / total * 100) : 0;
+  const chips = [['all', 'الكل', 'c-all']].concat(Object.keys(ST).map(k => [k, ST[k][0], k])).map(([k, l, c]) => `<button class="apc-chip ${c ? 'k-' + c : ''}${f === k ? ' on' : ''}" data-a="filter" data-f="${k}" aria-pressed="${f === k}">${k === 'all' ? '' : '<i></i>'}${l}</button>`).join('');
+  const cards = (ord === 'desc' ? list.slice().reverse() : list).map(x => {
+    const dim = f !== 'all' && f !== x.s;
+    return `<button class="apc s-${x.s}${dim ? ' dim' : ''}" data-a="apt" data-id="${x.id}" data-n="${x.a}" aria-label="الشقة ${x.a} - ${ST[x.s][0]} - ${x.pc}%"${q && !String(x.a).includes(q) ? ' hidden' : ''}>
+      <span class="apc-n">${x.a}</span><span class="apc-s">${ST[x.s][0]}</span>
+      <span class="apc-bar"><i style="width:${x.pc}%"></i></span><span class="apc-p">${x.pc}%</span></button>`;
+  }).join('');
+  return `<div class="bld-stick"><div class="bhead"><div class="bhead-row"><span class="bhead-ico">${layers}</span><div class="bhead-txt"><h1>البناية ${b} · الطابق ${fl}</h1><span>${AP} شقق</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${back}</button></div></div></div>
+  <div class="bwrap bld-wrap flr-pg">${staleNote()}
+    <div class="flr-stats">
+      <div class="flr-st"><b>${AP}</b><span>إجمالي الشقق</span></div>
+      <div class="flr-st"><b>${dn}</b><span>مكتملة</span></div>
+      <div class="flr-st"><b>${pct}%</b><span>نسبة الإنجاز</span></div>
+    </div>
+    <div class="flr-prog"><div class="flr-prog-h"><span>إنجاز الطابق</span><b>${pct}%</b></div><span class="bfl-bar flr-bar"><i style="width:${pct}%"></i></span></div>
+    <div class="apc-chips" role="group" aria-label="تصفية حسب الحالة">${chips}</div>
+    <div class="apc-tools">
+      <label class="apc-q-wrap">${srch}<input id="apt-q" type="search" inputmode="numeric" placeholder="ابحث برقم الشقة" value="${esc(q)}" aria-label="ابحث برقم الشقة"></label>
+      <div class="flr-seg" role="group" aria-label="ترتيب الشقق"><button class="${ord === 'asc' ? 'on' : ''}" data-a="aord" data-o="asc" aria-pressed="${ord === 'asc'}">${arUp}تصاعدي</button><button class="${ord === 'desc' ? 'on' : ''}" data-a="aord" data-o="desc" aria-pressed="${ord === 'desc'}">${arDn}تنازلي</button></div>
+    </div>
+    <div class="apc-grid">${cards}</div>
   </div>`;
 }
+
 
 function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => { const src = S.photos[x] || ''; const vid = src.startsWith('data:video'); return `<button data-a="lb" data-id="${esc(x)}" data-grp="${esc(ids.join(','))}" aria-label="عرض المرفق">${vid ? `<video data-ph="${esc(x)}" muted playsinline preload="metadata"${src ? ` src="${src}"` : ''}></video><span class="play">▶</span>` : `<img data-ph="${esc(x)}" alt="مرفق ملاحظة"${src ? ` src="${src}"` : ''}>`}</button>`; }).join('')}</div>` : ''; }
 const okImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
@@ -1354,7 +1376,8 @@ const A = {
   },
 
   go: d => { if (d.back && goBack()) return; go(d.n); },
-  flr: d => { S.v.fl = Number(d.fl); go('flr'); },
+  flr: d => { S.v.fl = Number(d.fl); S.v.aq = ''; go('flr'); },
+  aord: d => { S.v.aord = d.o === 'desc' ? 'desc' : 'asc'; go('flr', true); },
   am: d => { S.authMode = d.m; render(); },
   logout: () => D.logout(),
   menu: () => openSheet(`<h3>${esc((S.me && S.me.name) || '')}</h3><span class="mute lat">${esc(S.email)}</span>
@@ -1536,6 +1559,7 @@ const A = {
     saveDraft(); render(); toast('انرسل ' + items.length + ' بند للمهندس');
   }
 };
+document.addEventListener('input', e => { if (e.target.id !== 'apt-q') return; S.v.aq = e.target.value.trim(); document.querySelectorAll('.apc').forEach(c => { c.hidden = !!S.v.aq && !String(c.dataset.n).includes(S.v.aq); }); });
 app.addEventListener('pointerdown', e => { S.tipFired = false; const t = e.target.closest('[data-tip]'); clearTimeout(S.tipT); if (!t) return; S.tipT = setTimeout(() => { S.tipFired = true; toast(t.dataset.tip); }, 550); });
 ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => app.addEventListener(ev, () => clearTimeout(S.tipT)));
 app.addEventListener('click', e => {

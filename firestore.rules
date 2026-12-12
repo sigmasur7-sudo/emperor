@@ -52,6 +52,11 @@ service cloud.firestore {
       allow read, create: if isEng();
       allow update, delete: if false;
     }
+    // قائمة بنود الشقة: الكل يقرأ (الفورمن يحتاجها للفحص)، والمهندس يعدّل الأقسام والفقرات
+    match /checklist/{id} {
+      allow read: if signed();
+      allow write: if isEng();
+    }
     // الصور (مضغوطة، أقل من 1 ميغا): الفورمن يرفع ويقرأ داخل نطاقه فقط
     match /photos/{id} {
       allow read: if isEng() || inScope(resource.data.building);

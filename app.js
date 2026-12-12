@@ -22,11 +22,29 @@ function pairsOf(kind) {
   const A = kind === 'bath' ? ar : ar2, E = kind === 'bath' ? en : en2;
   return A.map((x, i) => [x, E[i]]);
 }
-const ITEMS = [];
-SECTIONS.forEach((s, si) => s.items.forEach(([ar, en]) => ITEMS.push({ id: 'i' + ITEMS.length, sec: si, ar, en })));
-const IT = Object.fromEntries(ITEMS.map(x => [x.id, x]));
-const TOTAL = ITEMS.length; // 62 بنداً
-const SECS = SECTIONS.map((s, si) => ({ ar: s.ar, en: s.en, items: ITEMS.filter(x => x.sec === si) }));
+// القائمة الافتراضية: نفس معرّفات البنود القديمة (i0..i61) حتى تبقى بيانات الشقق مرتبطة
+const DEFAULT_CK = (() => { let gi = 0; return { sections: SECTIONS.map((s, si) => ({ id: 's' + si, ar: s.ar, en: s.en || '', hidden: false, items: s.items.map(([ar, en]) => ({ id: 'i' + (gi++), ar, en, hidden: false })) })) }; })();
+// القائمة الفعلية تُبنى من الإعدادات المحفوظة (Firestore) أو من الافتراضية
+let CK = DEFAULT_CK, ITEMS = [], IT = {}, SECS = [], TOTAL = 0;
+function applyChecklist(cfg) {
+  CK = cfg && Array.isArray(cfg.sections) ? cfg : DEFAULT_CK;
+  ITEMS = []; IT = {}; SECS = [];
+  for (const s of CK.sections) {
+    const secOn = !s.hidden, list = [];
+    for (const x of (s.items || [])) {
+      const rec = { id: x.id, sec: -1, ar: x.ar, en: x.en || '', hidden: !!x.hidden || !secOn, room: { ar: s.ar, en: s.en || '' } };
+      IT[x.id] = rec;
+      if (!rec.hidden) list.push(rec);
+    }
+    if (!secOn) continue;
+    const si = SECS.length;
+    SECS.push({ id: s.id, ar: s.ar, en: s.en || '', items: list });
+    list.forEach(r => { r.sec = si; ITEMS.push(r); });
+  }
+  TOTAL = ITEMS.length; // عدد البنود الظاهرة فقط (62 في القائمة الافتراضية)
+  return CK;
+}
+applyChecklist(null);
 
 /* ---------- أدوات ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -63,7 +81,7 @@ const AUTHERR = { 'auth/invalid-credential': 'الإيميل أو الرمز غ�
 
 /* ---------- الحالة المشتقة ---------- */
 // الملاحظات القديمة (بنود من المواصفات السابقة) ما تنعرض
-const snagsOf = apt => Object.values(S.snags).filter(s => s.apt === apt && IT[s.it]);
+const snagsOf = apt => Object.values(S.snags).filter(s => s.apt === apt && IT[s.it] && !IT[s.it].hidden);
 function aptInfo(id) {
   const a = S.apts[id] || {}, res = a.res || {}; let done = 0, failN = 0;
   // البند المكتمل = مطابق ومعتمد من المهندس فقط (res === 'ok'). الصور والملاحظات لا تدخل في النسبة
@@ -428,7 +446,7 @@ function vApt() {
     const secSn = sn.filter(s => sec.items.some(x => x.id === s.it)).length;
     const st = secSn ? ['ملاحظة', 'c-wn'] : ok === n ? ['مكتمل', 'c-ok'] : dn ? ['قيد الفحص', 'c-p'] : ['لم يبدأ', 'c-pend'];
     const sp = Math.round(dn / n * 100), bc = st[1] === 'c-ok' ? 'var(--ok)' : st[1] === 'c-wn' ? 'var(--wn)' : 'var(--acc)';
-    return `<button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>`;
+    return `<div class="sc-wrap"><button class="sc" data-a="sec" data-si="${si}"><span class="sc-num">${si + 1}</span><span class="sc-txt"><b>${esc(sec.ar)}</b><span class="chip ${st[1]}">${st[0]}</span></span><span class="sc-prog"><span class="sc-cnt">${dn} / ${n}</span><span class="bar"><i style="width:${sp}%;background:${bc}"></i></span></span><span class="sc-ico">${secIco(si, 18)}</span>${chevL}</button>${S.role === 'eng' ? `<button class="ck-more" data-a="ckMenu" data-s="${esc(sec.id)}" aria-label="خيارات القسم">⋮</button>` : ''}</div>`;
   }).join('');
   const reqs = inf.approved ? [] : aptReqs(id), can = reqs.length === 0;
   return `<div class="bld-stick"><div class="bhead">${apArt}<div class="bhead-row"><span class="bhead-ico">${sv(22, '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h6"/>')}</span><div class="bhead-txt"><h1>الشقة ${apLbl(id)}</h1><span>البناية ${b} · الطابق ${f}</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="bldg" aria-label="رجوع">${chevL}</button></div></div></div>
@@ -441,13 +459,14 @@ function vApt() {
       <div class="bst s-pend"><span class="bst-top"><b>${left}</b><span class="bst-ico">${sv(18, '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>')}</span></span><span>بانتظار الفحص</span></div>
     </div>
     <div class="h2"><h2>أقسام الشقة (${SECS.length})</h2></div>
-    <div class="sclist">${cards}</div>
+    <div class="sclist">${cards}</div>${S.role === 'eng' ? `<div class="ck-tools"><button class="btn pri grow" data-a="ckAddSec">+ إضافة قسم</button><button class="btn grow" data-a="ckHidden">العناصر المخفية</button></div>` : ''}
     ${!can && !inf.approved ? apFoot(id, inf, can, reqs) : ''}
   </div>
   ${can || inf.approved ? apFoot(id, inf, can, reqs) : ''}`;
 }
 function vSec() {
-  const id = S.v.apt, inf = aptInfo(id), si = S.v.sec, sec = SECS[si], n = SECS.length;
+  const id = S.v.apt, inf = aptInfo(id), si = Math.min(S.v.sec || 0, Math.max(0, SECS.length - 1)), sec = SECS[si], n = SECS.length;
+  if (!sec) return header({ title: 'لا توجد أقسام', back: 'apt' }) + '<div class="wrap"><div class="empty">ما في أقسام بهذي الشقة. أضف قسم من صفحة الشقة.</div></div>';
   const ex = S.v.ex || {};
   const sn = snagsOf(id).filter(s => s.status !== 'closed');
   const dn = sec.items.filter(x => inf.res[x.id] === 'ok').length, pct = Math.round(dn / sec.items.length * 100);
@@ -463,7 +482,7 @@ function vSec() {
     const tog = hasN ? ` data-a="ctog" data-it="${x.id}"` : '';
     const notes = its.map(s => `<div class="note c-wn col"><span>${esc(s.text)} <span class="chip ${s.status === 'fixed' ? 'c-p' : 'c-wn'}">${s.status === 'fixed' ? 'تصلّحت · تنتظر فحصك' : 'بانتظار الإصلاح'}</span></span>${thumbs(s.photos)}</div>`).join('');
     return `<div class="ic${v === 'ok' ? ' is-ok' : v === 'fail' ? ' is-fail' : ''}">
-      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"${tog}><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>
+      <div class="ic-top"><span class="ic-num">${k + 1}</span><div class="ic-txt"${tog}><b>${esc(x.ar)}</b><span>${esc(x.en)}</span></div>${S.role === 'eng' ? `<button class="ck-more ck-sm" data-a="ckItemMenu" data-i="${x.id}" aria-label="خيارات الفقرة">⋮</button>` : ''}
         <div class="ic-yn"><button class="yn y ${v === 'ok' ? 'on' : ''}" data-a="eok" data-it="${x.id}" aria-label="مطابق">${ic.yes}</button><button class="yn n ${v === 'fail' ? 'on' : ''}" data-a="efail" data-it="${x.id}" aria-label="غير مطابق">${ic.no}</button></div></div>
       ${folded ? `<div class="ic-sum" data-a="ctog" data-it="${x.id}"><span class="chip c-wn">${cnt}</span><span class="chip ${anyOpen ? 'c-wn' : 'c-p'}">${anyOpen ? 'بانتظار الإصلاح' : 'تنتظر فحصك'}</span><span class="ic-more">عرض التفاصيل ‹</span></div>` : notes}
       ${hasN && !folded ? `<div class="ic-sum ic-fold" data-a="ctog" data-it="${x.id}"><span class="ic-more">طيّ البطاقة ›</span></div>` : ''}
@@ -471,10 +490,10 @@ function vSec() {
     </div>`;
   }).join('');
   return `<div class="sec-stick">
-      <div class="sec-top"><button class="bhead-back" data-a="go" data-back="1" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div></div>
+      <div class="sec-top"><button class="bhead-back" data-a="go" data-back="1" data-n="apt" aria-label="رجوع">${chevL}</button><span class="bhead-ico">${secIco(si, 20)}</span><div class="bhead-txt"><h1>${esc(sec.ar)}</h1><span>${b} › الطابق ${f} › الشقة ${aptNo}</span></div>${S.role === 'eng' ? `<button class="ck-more" data-a="ckMenu" data-s="${esc(sec.id)}" aria-label="خيارات القسم">⋮</button>` : ''}</div>
       <div class="sec-pg"><span class="bar"><i style="width:${pct}%"></i></span><b class="sec-cnt">${dn} / ${sec.items.length}</b><b class="sec-pct">${pct}%</b></div>
     </div>
-  <div class="sec-wrap">${staleNote()}${rows}</div>
+  <div class="sec-wrap">${staleNote()}${rows}${S.role === 'eng' ? `<div class="ck-tools"><button class="btn pri grow" data-a="ckAddItemOpen" data-s="${esc(sec.id)}">+ إضافة فقرة جديدة</button></div>` : ''}</div>
   <div class="secnav"><button class="btn pri" data-a="secnav" data-d="1" ${si === n - 1 ? 'disabled' : ''}>${chevR}القسم التالي</button><div class="secdots"><span>${si + 1} من ${n}</span><span class="dots">${dots}</span></div><button class="btn secprev" data-a="secnav" data-d="-1" ${si === 0 ? 'disabled' : ''}>القسم السابق${chevL}</button></div>`;
 }
 
@@ -641,8 +660,8 @@ function vReview() {
     <span class="mute" style="font-size:11px">${ago(s.at)}${r && r.note ? ' · ملاحظة المهندس: ' + esc(r.note) : ''}</span></div>`; }).join('') : `<div class="empty">${tab === 'new' ? 'ماكو تحديثات جديدة' : 'لسه ماكو مراجعات'}</div>`}</div>`;
 }
 
-const roomOf = it => (IT[it] ? SECTIONS[IT[it].sec].ar : '');
-const roomEnOf = it => (IT[it] ? SECTIONS[IT[it].sec].en : '');
+const roomOf = it => (IT[it] ? IT[it].room.ar : '');
+const roomEnOf = it => (IT[it] ? IT[it].room.en : '');
 function vRevDet() {
   const keys = (S.v.rk || '').split(',').filter(Boolean), subs = keys.map(k => S.subs[k]).filter(Boolean);
   if (!subs.length) return header({ title: 'تفاصيل الفقرة', back: 'review' }) + '<div class="wrap"><div class="empty">ما لقينا هذي الفقرة. يمكن انحذفت أو تحدّثت.</div></div>';
@@ -656,6 +675,22 @@ function vRevDet() {
     ? (r.note ? `<div class="note c-bad">ملاحظة المهندس: ${esc(r.note)}</div>` : '')
     : (S.role === 'eng' ? rvDecide(ids, apt) : '');
   return header({ title: 'تفاصيل الفقرة', sub: lbl(apt), back: 'review' }) + `<div class="wrap"><div class="row"><span class="grow"></span>${statusChip}</div>${items}<div class="card rvd-dec">${decide}</div></div>`;
+}
+
+/* ---------- إدارة أقسام وفقرات الشقة (المهندس فقط) ---------- */
+const ckNewId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const ckVal = () => { const i = document.getElementById('ck-name'); return i ? i.value.trim() : ''; };
+function ckFormSheet(title, value, label, action, extra) {
+  openSheet(`<h3>${title}</h3><input id="ck-name" class="ck-in" value="${esc(value || '')}" placeholder="الاسم بالعربي" autocomplete="off"><div class="row"><button class="btn pri grow" data-a="${action}" data-x="${esc(extra || '')}">${label}</button><button class="btn" data-a="close">إلغاء</button></div>`);
+}
+// كل تعديل يمر من هنا: يحفظ القائمة كاملة في Firestore، ويعيد بناءها فوراً، فتتحدث النسب تلقائياً
+function saveCk(mut) {
+  if (S.role !== 'eng') return toast('هذي الصلاحية للمهندس فقط');
+  const base = clone(CK);
+  mut(base);
+  base.updated = now(); base.by = S.uid;
+  applyChecklist(base); render();
+  D.setChecklist(base).catch(fail);
 }
 
 /* ---------- صلاحيات المستخدمين (المهندس فقط) ---------- */
@@ -1173,6 +1208,61 @@ function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it
 /* ---------- الإجراءات ---------- */
 const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role)$/;
 const A = {
+  ckMenu: d => {
+    const sec = CK.sections.find(x => x.id === d.s); if (!sec) return;
+    openSheet(`<h3>${esc(sec.ar)}</h3><div class="ck-opts"><button class="ck-opt" data-a="ckAddItemOpen" data-s="${esc(sec.id)}">+ إضافة فقرة</button><button class="ck-opt" data-a="ckRenSec" data-s="${esc(sec.id)}">تعديل اسم القسم</button><button class="ck-opt bad" data-a="ckDelSec" data-s="${esc(sec.id)}">حذف القسم</button></div>`);
+  },
+  ckItemMenu: d => {
+    const it = IT[d.i]; if (!it) return;
+    openSheet(`<h3>${esc(it.ar)}</h3><div class="ck-opts"><button class="ck-opt" data-a="ckRenItem" data-i="${esc(d.i)}">تعديل اسم الفقرة</button><button class="ck-opt bad" data-a="ckDelItem" data-i="${esc(d.i)}">حذف الفقرة</button></div>`);
+  },
+  ckAddItemOpen: d => ckFormSheet('فقرة جديدة في القسم', '', 'إضافة', 'ckSaveNewItem', d.s),
+  ckSaveNewItem: d => {
+    const v = ckVal(); if (!v) return toast('اكتب اسم الفقرة');
+    saveCk(c => { const s = c.sections.find(x => x.id === d.x); if (s) s.items.push({ id: ckNewId('n'), ar: v, en: '', hidden: false }); });
+    closeSheet(); toast('تمت إضافة الفقرة');
+  },
+  ckRenItem: d => { const it = IT[d.i]; if (it) ckFormSheet('تعديل اسم الفقرة', it.ar, 'حفظ', 'ckSaveItemName', d.i); },
+  ckSaveItemName: d => {
+    const v = ckVal(); if (!v) return toast('الاسم ما يكون فاضي');
+    saveCk(c => c.sections.forEach(s => s.items.forEach(x => { if (x.id === d.x) x.ar = v; })));
+    closeSheet(); toast('تم تغيير الاسم');
+  },
+  ckDelItem: d => {
+    const it = IT[d.i]; if (!it) return;
+    confirmSheet('حذف الفقرة', `راح تنحذف الفقرة «${esc(it.ar)}» من قائمة الشقق. بياناتها (الإنجاز والصور والملاحظات) تبقى محفوظة، وتقدر ترجعها من «العناصر المخفية».`, 'حذف الفقرة', () => saveCk(c => c.sections.forEach(s => s.items.forEach(x => { if (x.id === d.i) x.hidden = true; }))));
+  },
+  ckRenSec: d => { const s = CK.sections.find(x => x.id === d.s); if (s) ckFormSheet('تعديل اسم القسم', s.ar, 'حفظ', 'ckSaveSecName', d.s); },
+  ckSaveSecName: d => {
+    const v = ckVal(); if (!v) return toast('الاسم ما يكون فاضي');
+    saveCk(c => { const s = c.sections.find(x => x.id === d.x); if (s) s.ar = v; });
+    closeSheet(); toast('تم تغيير اسم القسم');
+  },
+  ckDelSec: d => {
+    const s = CK.sections.find(x => x.id === d.s); if (!s) return;
+    confirmSheet('حذف القسم', `راح ينحذف القسم «${esc(s.ar)}» وكل فقراته من قائمة الشقق. بياناته تبقى محفوظة، وتقدر ترجعه من «العناصر المخفية».`, 'حذف القسم', () => saveCk(c => { const x = c.sections.find(y => y.id === d.s); if (x) x.hidden = true; }));
+  },
+  ckAddSec: () => ckFormSheet('قسم جديد للشقة', '', 'إضافة القسم', 'ckSaveNewSec'),
+  ckSaveNewSec: () => {
+    const v = ckVal(); if (!v) return toast('اكتب اسم القسم');
+    saveCk(c => c.sections.push({ id: ckNewId('s'), ar: v, en: '', hidden: false, items: [] }));
+    closeSheet(); toast('تمت إضافة القسم');
+  },
+  ckHidden: () => {
+    const hs = CK.sections.filter(s => s.hidden), hi = [];
+    CK.sections.forEach(s => s.items.forEach(x => { if (x.hidden) hi.push({ x, s }); }));
+    const rowS = hs.map(s => `<div class="ck-row"><span class="grow"><b>${esc(s.ar)}</b><span class="mute">قسم · ${s.items.length} فقرة</span></span><button class="btn sm" data-a="ckRestore" data-k="s" data-i="${esc(s.id)}">استرجاع</button></div>`).join('');
+    const rowI = hi.map(({ x, s }) => `<div class="ck-row"><span class="grow"><b>${esc(x.ar)}</b><span class="mute">${esc(s.ar)}</span></span><button class="btn sm" data-a="ckRestore" data-k="i" data-i="${esc(x.id)}">استرجاع</button></div>`).join('');
+    openSheet(`<h3>العناصر المخفية</h3>${hs.length || hi.length ? rowS + rowI : '<span class="mute">ما في عناصر مخفية</span>'}<div class="row"><button class="btn grow" data-a="close">إغلاق</button></div>`);
+  },
+  ckRestore: d => {
+    saveCk(c => {
+      if (d.k === 's') { const s = c.sections.find(x => x.id === d.i); if (s) s.hidden = false; }
+      else c.sections.forEach(s => s.items.forEach(x => { if (x.id === d.i) x.hidden = false; }));
+    });
+    closeSheet(); toast('تم الاسترجاع');
+  },
+
   go: d => { if (d.back && goBack()) return; go(d.n); },
   am: d => { S.authMode = d.m; render(); },
   logout: () => D.logout(),
@@ -1354,6 +1444,7 @@ function startData() {
   const err = e => { console.error(e); };
   const mark = cache => { S.stale = cache && !navigator.onLine; };
   const sc = S.role === 'fore' ? ['building', 'in', myBuildings().length ? myBuildings() : ['__none__']] : null;
+  S.unsubs.push(D.watchChecklist(cfg => { applyChecklist(cfg); render(); }, () => { applyChecklist(null); render(); }));
   S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err, sc));
   S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err, sc));
   if (S.role === 'eng') { S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err)); }

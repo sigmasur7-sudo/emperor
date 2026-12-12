@@ -58,6 +58,9 @@ export async function webPushToken(reg) {
 }
 export async function onWebPush(cb) { if (await isSupported()) onMessage(getMessaging(app), cb); }
 export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
+// قائمة بنود الشقة (الأقسام والفقرات): وثيقة واحدة يكتبها المهندس فقط
+export const watchChecklist = (cb, err) => onSnapshot(doc(db, 'checklist', 'main'), (s) => cb(s.exists() ? s.data() : null), err);
+export const setChecklist = (data) => setDoc(doc(db, 'checklist', 'main'), data);
 // صلاحيات المستخدم: البنايات والصلاحيات والحالة والفترة
 export const setScope = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 

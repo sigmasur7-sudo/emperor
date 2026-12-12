@@ -546,84 +546,103 @@ function bpBlocks(d) {
   }
   return blocks;
 }
-/* ---------- التقرير المختصر ---------- */
-const BP_SHORT_CSS = `.bs{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;direction:rtl;color:#1E1B26;font-size:11px;line-height:1.4;width:794px;box-sizing:border-box;padding:0 4px}
-.bs h2{font-size:13px;color:#3B2667;margin:12px 0 6px;font-weight:800}
-.bs .sum{display:flex;gap:16px;align-items:center;background:#F6F2FC;border-radius:14px;padding:14px}
-.bs .ring{width:130px;height:130px;flex:0 0 130px}
-.bs .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;flex:1}
-.bs .kpi{background:#fff;border:1px solid #E4DDF2;border-radius:12px;padding:8px;text-align:center}
-.bs .kpi b{display:block;font-size:17px;color:#3B2667}
-.bs .kpi span{font-size:10px;color:#6B6680}
-.bs table{width:100%;border-collapse:collapse}
-.bs th{background:#3B2667;color:#fff;font-size:10px;padding:5px 6px;text-align:right}
-.bs td{padding:4px 6px;border-bottom:1px solid #EAE4F5;text-align:right}
-.bs tr:nth-child(even) td{background:#FBF9FE}
-.bs .c{text-align:center}
-.bs .ok{color:#1F7A4D;font-weight:700}
-.bs .prog{color:#8A4204;font-weight:700}
-.bs .no{color:#B42318;font-weight:700}
-.bs .mute{color:#6B6680;font-size:10px}
-.bs .ap{border-bottom:1px solid #EAE4F5;padding:5px 2px}
-.bs .ap-h{display:flex;justify-content:space-between;gap:8px;font-size:11px}
-.bs .ap-p{font-weight:800;color:#3B2667}
-.bs .ap-b{font-size:10px;line-height:1.5;margin-top:2px}
-.bs .rem{color:#1E1B26}`;
+/* ---------- التقرير التنفيذي (مختصر) ---------- */
+const BX_CSS = `.bx{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;direction:rtl;color:#1E1B26;font-size:12px;line-height:1.6;width:794px;box-sizing:border-box;padding:0 6px}
+.bx-band{background:linear-gradient(135deg,#3B2667,#5A3E9A);color:#fff;border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px}
+.bx-band svg,.bx-band img{width:30px;height:46px;flex:0 0 30px}
+.bx-band h1{font-size:19px;margin:0;font-weight:800}
+.bx-band .en{font-family:Arial,sans-serif;direction:ltr;font-size:12px;opacity:.92;margin-top:2px}
+.bx h2{font-size:14px;color:#3B2667;margin:14px 0 6px;font-weight:800;border-bottom:2px solid #E4DDF2;padding-bottom:4px}
+.bx .row{display:flex;gap:12px;align-items:center}
+.bx .card{background:#F6F2FC;border-radius:14px;padding:10px}
+.bx .kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:1}
+.bx .kpi3 div{background:#fff;border:1px solid #E4DDF2;border-radius:12px;padding:10px 6px;text-align:center}
+.bx .kpi3 b{display:block;font-size:20px;color:#3B2667}
+.bx .kpi3 span{font-size:11.5px;color:#6B6680}
+.bx .fl{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #EFEAF7}
+.bx .fl-n{width:110px;font-weight:700}
+.bx .bar{flex:1;height:10px;background:#ECE6FA;border-radius:8px;overflow:hidden}
+.bx .bar i{display:block;height:100%;background:#3B2667;border-radius:8px}
+.bx .bar i.full{background:#1F7A4D}
+.bx .fl-p{width:120px;text-align:left;direction:ltr;font-weight:800;color:#3B2667}
+.bx .floor-h{background:#3B2667;color:#fff;border-radius:10px;padding:7px 12px;font-weight:800;margin-top:12px;display:flex;justify-content:space-between}
+.bx .apt{border:1px solid #E4DDF2;border-radius:12px;padding:8px 10px;margin:6px 0}
+.bx .apt-h{display:flex;justify-content:space-between;font-weight:800;color:#3B2667}
+.bx ul{margin:6px 0 0;padding:0;list-style:none;columns:2;column-gap:16px}
+.bx li{display:flex;gap:7px;align-items:flex-start;padding:2px 0;break-inside:avoid;font-size:12px}
+.bx li i{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:0 0 8px}
+.bx li .f{background:#B42318}
+.bx li .p{background:#C9790A}
+.bx li small{color:#6B6680;font-size:11px}
+.bx table{width:100%;border-collapse:collapse;font-size:11.5px}
+.bx th{background:#3B2667;color:#fff;padding:6px;text-align:right}
+.bx td{padding:6px;border-bottom:1px solid #EFEAF7;vertical-align:top;text-align:right}
+.bx .done-box{background:#DDF3E7;color:#1F7A4D;border-radius:14px;padding:18px;font-weight:800;text-align:center;font-size:15px;margin-top:10px}
+.bx .mute{color:#6B6680;font-size:11.5px}`;
+const BP_STAT2 = { fail: ['غير مطابق', 'f'], pend: ['لم يُفحص', 'p'] };
+const BP_SNAG2 = { open: 'مفتوحة', fixed: 'بانتظار الفحص', closed: 'مغلقة' };
+const BP_BAR = pc => `<div class="bar"><i class="${pc >= 100 ? 'full' : ''}" style="width:${Math.min(100, pc)}%"></i></div>`;
 function bpStatusLabel(st) { return st === 'done' ? ['مكتمل', 'ok'] : st === 'ready' ? ['جاهز للاعتماد', 'ok'] : st === 'snag' ? ['بانتظار الإصلاح', 'prog'] : ['بانتظار الفحص', 'no']; }
-function bpRing(pc, total) {
+function bpRing(pc) {
   const r = 50, C = 2 * Math.PI * r, dash = C * Math.min(100, pc) / 100;
-  return `<svg viewBox="0 0 120 120" width="130" height="130"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#E4DDF2" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#3B2667" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#3B2667">${pc}%</text><text x="60" y="76" text-anchor="middle" font-size="9" fill="#6B6680">نسبة الإنجاز</text></svg>`;
+  return `<svg viewBox="0 0 120 120" width="124" height="124"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#E4DDF2" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="#3B2667" stroke-width="12" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#3B2667">${pc}%</text><text x="60" y="76" text-anchor="middle" font-size="9" fill="#6B6680">Completion</text></svg>`;
 }
-function bpAptState(x) {
-  if (!ITEMS.length) return 'لا توجد فقرات نشطة';
-  return x.doneItems === ITEMS.length ? 'مكتملة' : bpStatusLabel(x.status)[0];
-}
-function bpShortBlocks(d) {
+// تقرير تنفيذي: صفحة ملخص، أشرطة الطوابق، الأعمال غير المنجزة حسب الطابق ثم الشقة، جدول الملاحظات
+function bxBlocks(d) {
   const pc = d.total ? Math.round(d.done / d.total * 100) : 0;
-  const notDone = d.total - d.done, doneApts = d.apts.filter(x => x.status === 'done').length;
+  const notDone = d.total - d.done;
+  const en = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' · ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const blocks = [];
-  blocks.push(`<div class="bs"><div class="sum">${bpRing(pc)}<div class="kpis">
-    <div class="kpi"><b>${FL}</b><span>طابق</span></div>
-    <div class="kpi"><b>${FL * AP}</b><span>شقة</span></div>
-    <div class="kpi"><b>${doneApts}</b><span>شقة مكتملة</span></div>
-    <div class="kpi"><b>${d.total}</b><span>إجمالي الفقرات</span></div>
-    <div class="kpi"><b style="color:#1F7A4D">${d.done}</b><span>فقرات منجزة</span></div>
-    <div class="kpi"><b style="color:#B42318">${notDone}</b><span>فقرات غير منجزة</span></div></div></div>
-    ${d.hidden ? `<p class="mute">فقرات مخفية من القالب (${d.hidden}) غير محسوبة في هذا التقرير.</p>` : ''}</div>`);
-  // الطوابق
-  let fr = '';
+  blocks.push(`<div class="bx"><div class="bx-band">${logo}<div><h1>مجمّع EMPEROR HILLS · البناية ${bpEsc(d.b)}</h1><div class="en">EMPEROR HILLS · Building ${bpEsc(d.b)} · Executive Progress Report · ${bpEsc(en)}</div></div></div>
+    <h2>ملخص الإنجاز · Progress Summary</h2>
+    <div class="row"><div class="card">${bpRing(pc)}</div><div class="kpi3">
+      <div><b>${d.total}</b><span>إجمالي الفقرات</span></div>
+      <div><b style="color:#1F7A4D">${d.done}</b><span>منجزة</span></div>
+      <div><b style="color:#B42318">${notDone}</b><span>غير منجزة</span></div></div></div>
+    ${d.hidden ? `<p class="mute">فقرات مخفية من القالب (${d.hidden}) غير محسوبة في النسب.</p>` : ''}
+    <h2>ملخص الطوابق · Floors</h2>`);
+  let fl = '';
   for (let f = 0; f < FL; f++) {
     const list = d.apts.filter(x => x.fl === f);
-    const dn = list.filter(x => x.status === 'done').length;
-    const avg = Math.round(list.reduce((n, x) => n + x.pc, 0) / Math.max(1, list.length));
-    const fst = dn === list.length ? ['مكتمل', 'ok'] : list.some(x => x.doneItems > 0) ? ['قيد الإنجاز', 'prog'] : ['لم يبدأ', 'no'];
-    fr += `<tr><td>الطابق ${f}</td><td class="c">${list.length}</td><td class="c">${dn}</td><td class="c">${avg}%</td><td class="c ${fst[1]}">${fst[0]}</td></tr>`;
+    const doneF = list.reduce((n, x) => n + x.doneItems, 0), tot = AP * ITEMS.length;
+    const p = tot ? Math.round(doneF / tot * 100) : 0;
+    const apDone = list.filter(x => ITEMS.length && x.doneItems === ITEMS.length).length;
+    fl += `<div class="fl"><span class="fl-n">Floor ${f}</span>${BP_BAR(p)}<span class="fl-p">${p}%</span><span class="mute">${apDone}/${AP} apts</span></div>`;
   }
-  blocks.push(`<div class="bs"><h2>تفاصيل الطوابق</h2><table><tr><th>الطابق</th><th class="c">الشقق</th><th class="c">المكتملة</th><th class="c">نسبة الإنجاز</th><th class="c">حالة الطابق</th></tr>${fr}</table></div>`);
-  // الشقق: رقم الشقة والطابق والنسبة، وأسماء الفقرات غير المنجزة فقط (8 شقق لكل كتلة)
-  for (let i = 0; i < d.apts.length; i += 8) {
-    const items = d.apts.slice(i, i + 8).map(x => {
-      const head = `<b>الشقة ${bpEsc(String(x.a))}</b> · الطابق ${x.fl} · ${bpEsc(bpAptState(x))}`;
-      const left = [];
-      for (const sec of x.sections) for (const it of sec.items) if (it.st !== 'done') left.push(it.ar);
-      const body = !ITEMS.length ? '<span class="mute">لا توجد فقرات نشطة في القالب</span>'
-        : x.doneItems === ITEMS.length ? '<span class="ok">مكتملة</span>'
-        : left.length ? `<span class="rem">${left.map((t, k) => `${k + 1}. ${bpEsc(t)}`).join('، ')}</span>` : '<span class="mute">لا توجد فقرات متبقية</span>';
-      return `<div class="ap"><div class="ap-h">${head}<span class="ap-p">${x.pc}%</span></div><div class="ap-b">${body}</div></div>`;
-    }).join('');
-    blocks.push(`<div class="bs">${i === 0 ? '<h2>الشقق والأعمال المتبقية</h2>' : ''}${items}</div>`);
-  }
-  // الملاحظات التي تحتاج متابعة (أهمها 30)
-  const follow = [];
-  for (const x of d.apts) for (const sec of x.sections) for (const it of sec.items) for (const n of it.notes) {
-    if (n.status !== 'closed') follow.push({ apt: x.id, it: it.ar, n });
-  }
-  const shown = follow.slice(0, 30);
-  if (shown.length) {
-    const rows = shown.map(f => `<tr><td>${bpEsc(lbl(f.apt))}</td><td>${bpEsc(f.it)}</td><td>${bpEsc(f.n.text || '')}</td><td class="c">${BP_SNAG[f.n.status] || ''}</td></tr>`).join('');
-    blocks.push(`<div class="bs"><h2>ملاحظات تحتاج متابعة (${follow.length})</h2><table><tr><th>الشقة</th><th>الفقرة</th><th>الملاحظة</th><th class="c">الحالة</th></tr>${rows}</table>${follow.length > shown.length ? `<p class="mute">وعدد ${follow.length - shown.length} ملاحظة أخرى. التفاصيل الكاملة في التقرير التفصيلي.</p>` : ''}</div>`);
+  blocks.push(`<div class="bx">${fl}</div>`);
+  // الأعمال غير المنجزة
+  blocks.push(`<div class="bx"><h2>الأعمال غير المنجزة · Outstanding Works</h2></div>`);
+  if (!ITEMS.length) {
+    blocks.push(`<div class="bx"><div class="done-box">لا توجد فقرات نشطة في القالب · No active checklist items</div></div>`);
+  } else if (notDone === 0) {
+    blocks.push(`<div class="bx"><div class="done-box">جميع الأعمال مكتملة · All works completed</div></div>`);
   } else {
-    blocks.push(`<div class="bs"><h2>ملاحظات تحتاج متابعة</h2><p class="mute">لا توجد ملاحظات مفتوحة.</p></div>`);
+    for (let f = 0; f < FL; f++) {
+      const late = d.apts.filter(x => x.fl === f && x.doneItems < ITEMS.length);
+      if (!late.length) continue;
+      blocks.push(`<div class="bx"><div class="floor-h"><span>الطابق ${f} · Floor ${f}</span><span>${late.length} شقة بأعمال متبقية</span></div></div>`);
+      for (let k = 0; k < late.length; k += 3) {
+        const html = late.slice(k, k + 3).map(x => {
+          const left = [];
+          for (const sec of x.sections) for (const it of sec.items) if (it.st !== 'done') left.push({ ar: it.ar, st: it.st });
+          return `<div class="apt"><div class="apt-h"><span>شقة ${x.a} · Apt ${x.a}</span><span>${x.pc}%</span></div>
+            <ul>${left.map(it => { const sx = BP_STAT2[it.st]; return `<li><i class="${sx[1]}"></i><span>${bpEsc(it.ar)} <small>(${sx[0]})</small></span></li>`; }).join('')}</ul></div>`;
+        }).join('');
+        blocks.push(`<div class="bx">${html}</div>`);
+      }
+    }
+  }
+  // الملاحظات والمتابعة
+  const notes = [];
+  for (const x of d.apts) for (const sec of x.sections) for (const it of sec.items) for (const n of it.notes) if (n.status !== 'closed') notes.push({ f: x.fl, a: x.a, it: it.ar, t: n.text || '', st: BP_SNAG2[n.status] || '' });
+  blocks.push(`<div class="bx"><h2>الملاحظات والمتابعة · Follow-up Notes (${notes.length})</h2></div>`);
+  if (!notes.length) {
+    blocks.push(`<div class="bx"><p class="mute">لا توجد ملاحظات مفتوحة · No open notes</p></div>`);
+  } else {
+    for (let k = 0; k < notes.length; k += 14) {
+      const rows = notes.slice(k, k + 14).map(n => `<tr><td>${n.f}</td><td>${n.a}</td><td>${bpEsc(n.it)}</td><td>${bpEsc(n.t)}</td><td>${bpEsc(n.st)}</td></tr>`).join('');
+      blocks.push(`<div class="bx"><table><tr><th style="width:52px">الطابق</th><th style="width:52px">الشقة</th><th>الفقرة</th><th>نص الملاحظة</th><th style="width:110px">الحالة</th></tr>${rows}</table></div>`);
+    }
   }
   return blocks;
 }
@@ -643,8 +662,8 @@ async function shareOrSave(doc, name) {
 // نافذة اختيار نوع التقرير
 function openBpChoice(b) {
   openSheet(`<h3>تقرير البناية ${bpEsc(b)}</h3><span class="mute">اختر نوع التقرير</span>
-    <div class="row"><button class="btn pri grow" data-a="bpdf" data-b="${bpEsc(b)}" data-m="short">تقرير مختصر</button><button class="btn grow" data-a="bpdf" data-b="${bpEsc(b)}" data-m="full">تقرير تفصيلي</button></div>
-    <span class="mute">المختصر: ملخص الإنجاز والطوابق والشقق والملاحظات المهمة، مناسب للطباعة والواتساب.</span>`);
+    <div class="row"><button class="btn pri grow" data-a="bpdf" data-b="${bpEsc(b)}" data-m="short">تقرير تنفيذي (مختصر)</button><button class="btn grow" data-a="bpdf" data-b="${bpEsc(b)}" data-m="full">تقرير تفصيلي</button></div>
+    <span class="mute">التنفيذي: ملخص الإنجاز والطوابق والأعمال غير المنجزة والملاحظات، مناسب للإدارة والواتساب.</span>`);
 }
 function bpdfError(stage, e) {
   if (e && e.type === 'error' && stage === 'تحميل مكتبة PDF') return 'تعذّر تحميل مكتبة PDF. تأكد من اتصال الإنترنت وجرّب مرة ثانية.';
@@ -665,7 +684,7 @@ async function buildingPdf(b, mode = 'full') {
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:794px;background:#fff;direction:rtl;padding:12px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:11px';
     document.body.appendChild(host);
-    host.innerHTML = `<style>${BP_CSS}${BP_SHORT_CSS}</style>`;
+    host.innerHTML = `<style>${BP_CSS}${BX_CSS}</style>`;
     const cap = async html => { const el = document.createElement('div'); el.innerHTML = html; host.appendChild(el); try { return await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 }); } finally { el.remove(); } };
     stage = 'رسم الترويسة';
     const hdr = await cap(bpHeaderHtml(b, stamp));
@@ -675,7 +694,7 @@ async function buildingPdf(b, mode = 'full') {
     const drawHdr = () => doc.addImage(hdr.toDataURL('image/jpeg', 0.92), 'JPEG', M, M, W, hH);
     drawHdr();
     let y = top;
-    const blocks = mode === 'short' ? bpShortBlocks(d) : bpBlocks(d);
+    const blocks = mode === 'short' ? bxBlocks(d) : bpBlocks(d);
     for (let bi = 0; bi < blocks.length; bi++) {
       stage = 'رسم الصفحة ' + (bi + 1) + ' من ' + blocks.length;
       const cv = await cap(blocks[bi]);
@@ -689,7 +708,7 @@ async function buildingPdf(b, mode = 'full') {
     stage = 'تجهيز ملف PDF';
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`EMPEROR · Building ${b} · Page ${i} of ${n}`, 105, PH - 5, { align: 'center' }); }
-    const dt = new Date(), name = `EMPEROR-${b}-${mode === 'short' ? 'SUMMARY' : 'FULL'}-${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}-${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}.pdf`;
+    const dt = new Date(), name = `EMPEROR-${b}-${mode === 'short' ? 'EXEC' : 'FULL'}-${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}-${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}.pdf`;
     S.bpdf = { doc, name, b, mode };
     const blob = doc.output('blob');
     if (!blob || !blob.size) throw new Error('الملف طلع فارغ');

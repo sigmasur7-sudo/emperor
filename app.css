@@ -684,3 +684,16 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 .dash .hd2-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;clip-path:url(#hd2-wave)}
 .dash .hd2-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .dash .hd2-line path{fill:none;stroke:#D4AF37;stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}
+
+/* ---------- عارض الصور (Image Viewer) ---------- */
+#viewer{position:fixed;inset:0;z-index:200;background:#000;display:none;flex-direction:column;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .2s}
+#viewer.show{display:flex}
+#viewer .vw-top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;background:#000;z-index:2}
+#viewer.chromeless .vw-top{display:none}
+#viewer .vw-count{flex:1;text-align:center;font-size:14px;direction:ltr;font-variant-numeric:tabular-nums;opacity:.9}
+#viewer .vw-btn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none}
+#viewer .vw-btn:disabled{opacity:.35}
+#viewer .vw-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+#viewer .vw-track{position:absolute;inset:0;will-change:transform}
+#viewer .vw-slide{position:absolute;top:0;bottom:0;width:100%}
+#viewer .vw-img{position:absolute;transform-origin:50% 50%;max-width:none;max-height:none;pointer-events:none;-webkit-user-drag:none;user-select:none;backface-visibility:hidden}

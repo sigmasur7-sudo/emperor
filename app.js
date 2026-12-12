@@ -256,7 +256,7 @@ function vBldg() {
   </div>`;
 }
 
-function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => { const src = S.photos[x] || ''; const vid = src.startsWith('data:video'); return `<button data-a="lb" data-id="${esc(x)}" aria-label="عرض المرفق">${vid ? `<video data-ph="${esc(x)}" muted playsinline preload="metadata"${src ? ` src="${src}"` : ''}></video><span class="play">▶</span>` : `<img data-ph="${esc(x)}" alt="مرفق ملاحظة"${src ? ` src="${src}"` : ''}>`}</button>`; }).join('')}</div>` : ''; }
+function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => { const src = S.photos[x] || ''; const vid = src.startsWith('data:video'); return `<button data-a="lb" data-id="${esc(x)}" data-grp="${esc(ids.join(','))}" aria-label="عرض المرفق">${vid ? `<video data-ph="${esc(x)}" muted playsinline preload="metadata"${src ? ` src="${src}"` : ''}></video><span class="play">▶</span>` : `<img data-ph="${esc(x)}" alt="مرفق ملاحظة"${src ? ` src="${src}"` : ''}>`}</button>`; }).join('')}</div>` : ''; }
 const okImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const okVid = s => typeof s === 'string' && /^data:video\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s);
 const okMedia = s => okImg(s) || okVid(s);
@@ -799,6 +799,225 @@ function closeSheet(next) {
   if (marked) { S._pop = typeof next === 'function' ? next : true; history.back(); }
   else if (typeof next === 'function') next();
 }
+/* ---------- عارض الصور (Image Viewer) ---------- */
+const VW = { el: null, stage: null, track: null, count: null, reset: null, ids: [], idx: 0, open: false, pushed: false, Z: { s: 1, x: 0, y: 0 }, P: new Map(), g: null, lastTap: null, tapTimer: null, MAX: 5 };
+const vwSW = () => VW.stage.clientWidth;
+const vwSH = () => VW.stage.clientHeight;
+const vwCur = () => { const sl = VW.track && VW.track.children[VW.idx]; return sl ? sl.firstChild : null; };
+function vwBuild() {
+  if (VW.el) return;
+  const el = document.createElement('div');
+  el.id = 'viewer';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'عارض الصور');
+  el.innerHTML = '<div class="vw-top"><button class="vw-btn" data-v="close" aria-label="إغلاق">✕</button><span class="vw-count"></span><button class="vw-btn" data-v="reset" aria-label="إعادة الحجم الأصلي">⤺</button><button class="vw-btn" data-v="fs" aria-label="ملء الشاشة">⛶</button></div><div class="vw-stage"><div class="vw-track"></div></div>';
+  document.body.appendChild(el);
+  VW.el = el; VW.stage = el.querySelector('.vw-stage'); VW.track = el.querySelector('.vw-track');
+  VW.count = el.querySelector('.vw-count'); VW.reset = el.querySelector('[data-v=reset]');
+  el.querySelector('.vw-top').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.dataset.v === 'close') vwClose();
+    else if (b.dataset.v === 'reset') vwResetZoom();
+    else if (b.dataset.v === 'fs') vwFullscreen();
+  });
+  const st = VW.stage;
+  st.addEventListener('pointerdown', vwDown);
+  st.addEventListener('pointermove', vwMove);
+  st.addEventListener('pointerup', vwUp);
+  st.addEventListener('pointercancel', vwUp);
+  st.addEventListener('contextmenu', e => e.preventDefault());
+  st.addEventListener('wheel', e => {
+    if (!VW.open) return;
+    e.preventDefault();
+    const r = st.getBoundingClientRect(), f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    vwZoomAt(Math.min(VW.MAX, Math.max(1, VW.Z.s * f)), e.clientX - r.left, e.clientY - r.top);
+    vwApply(false);
+  }, { passive: false });
+}
+function vwFit(img) {
+  const nw = img.naturalWidth, nh = img.naturalHeight; if (!nw || !nh) return;
+  const W = vwSW(), H = vwSH(), r = nw / nh;
+  const fw = Math.min(W, H * r), fh = fw / r;
+  img.style.width = fw + 'px'; img.style.height = fh + 'px';
+  img.style.left = ((W - fw) / 2) + 'px'; img.style.top = ((H - fh) / 2) + 'px';
+}
+function vwApply(anim) {
+  const img = vwCur(), z = VW.Z;
+  if (img) { img.style.transition = anim ? 'transform .24s ease-out' : 'none'; img.style.transform = `translate3d(${z.x}px,${z.y}px,0) scale(${z.s})`; }
+  if (VW.reset) VW.reset.disabled = z.s <= 1.01;
+}
+function vwClamp() {
+  const z = VW.Z;
+  if (z.s <= 1.01) { z.s = 1; z.x = 0; z.y = 0; return; }
+  const img = vwCur(); if (!img) return;
+  const fw = parseFloat(img.style.width) || 0, fh = parseFloat(img.style.height) || 0;
+  const mx = Math.max(0, (fw * z.s - vwSW()) / 2), my = Math.max(0, (fh * z.s - vwSH()) / 2);
+  z.x = Math.min(mx, Math.max(-mx, z.x)); z.y = Math.min(my, Math.max(-my, z.y));
+}
+function vwZoomAt(s1, px, py) {
+  const cx = vwSW() / 2, cy = vwSH() / 2, s0 = VW.Z.s, ax = px - cx, ay = py - cy;
+  VW.Z.x = ax - (ax - VW.Z.x) * (s1 / s0);
+  VW.Z.y = ay - (ay - VW.Z.y) * (s1 / s0);
+  VW.Z.s = s1; vwClamp();
+}
+function vwResetZoom() { VW.Z = { s: 1, x: 0, y: 0 }; vwApply(true); }
+function vwSnapTrack() { VW.track.style.transition = 'transform .26s ease-out'; VW.track.style.transform = `translate3d(${-VW.idx * vwSW()}px,0,0)`; VW.el.style.background = ''; }
+function vwLoad(i) {
+  const id = VW.ids[i], sl = VW.track.children[i]; if (!sl) return;
+  const img = sl.firstChild; if (img.getAttribute('src')) return;
+  if (S.photos[id]) { img.src = S.photos[id]; return; }
+  D.getPhoto(id).then(d => {
+    if (!okImg(d)) return; S.photos[id] = d;
+    if (VW.open && VW.track.contains(img) && !img.getAttribute('src')) img.src = d;
+  }).catch(() => {});
+}
+function vwNear() {
+  [...VW.track.children].forEach((sl, i) => {
+    const img = sl.firstChild;
+    if (Math.abs(i - VW.idx) <= 1) vwLoad(i);
+    else if (img.getAttribute('src')) img.removeAttribute('src');
+  });
+}
+function vwGoto(i, anim) {
+  const n = VW.ids.length; if (!n) return;
+  const old = vwCur(); if (old) { old.style.transform = ''; old.style.transition = ''; }
+  VW.idx = Math.max(0, Math.min(n - 1, i));
+  VW.Z = { s: 1, x: 0, y: 0 };
+  VW.count.textContent = `${VW.idx + 1} / ${n}`;
+  VW.track.style.transition = anim ? 'transform .26s ease-out' : 'none';
+  VW.track.style.transform = `translate3d(${-VW.idx * vwSW()}px,0,0)`;
+  VW.el.style.background = '';
+  vwNear(); vwApply(false);
+}
+function vwRelayout() {
+  requestAnimationFrame(() => {
+    if (!VW.open) return;
+    VW.track.querySelectorAll('.vw-img').forEach(img => vwFit(img));
+    VW.track.style.transition = 'none';
+    VW.track.style.transform = `translate3d(${-VW.idx * vwSW()}px,0,0)`;
+    vwClamp(); vwApply(false);
+  });
+}
+function vwPt(e) { const r = VW.stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function vwDown(e) {
+  if (!VW.open) return;
+  VW.stage.setPointerCapture(e.pointerId);
+  VW.P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (VW.P.size === 1) {
+    VW.g = { t: Date.now(), moved: 0, lastT: Date.now(), vx: 0, dragX: 0, dragY: 0, axis: null, multi: false, pinch: null };
+    VW.track.style.transition = 'none';
+  } else if (VW.P.size === 2 && VW.g) {
+    const [a, b] = [...VW.P.values()], r = VW.stage.getBoundingClientRect();
+    const mx = (a.x + b.x) / 2 - r.left - vwSW() / 2, my = (a.y + b.y) / 2 - r.top - vwSH() / 2;
+    VW.g.multi = true; VW.g.dragX = 0; VW.g.dragY = 0;
+    VW.g.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: VW.Z.s, ax: (mx - VW.Z.x) / VW.Z.s, ay: (my - VW.Z.y) / VW.Z.s };
+    vwSnapTrack();
+  }
+}
+function vwMove(e) {
+  const p = VW.P.get(e.pointerId), g = VW.g; if (!VW.open || !p || !g) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (g.multi) {
+    if (VW.P.size < 2 || !g.pinch) return;
+    const [a, b] = [...VW.P.values()], r = VW.stage.getBoundingClientRect(), pc = g.pinch;
+    const mx = (a.x + b.x) / 2 - r.left - vwSW() / 2, my = (a.y + b.y) / 2 - r.top - vwSH() / 2;
+    VW.Z.s = Math.min(VW.MAX, Math.max(1, pc.s0 * (Math.hypot(a.x - b.x, a.y - b.y) / pc.d0)));
+    VW.Z.x = mx - pc.ax * VW.Z.s; VW.Z.y = my - pc.ay * VW.Z.s;
+    vwClamp(); vwApply(false); return;
+  }
+  g.moved += Math.abs(dx) + Math.abs(dy);
+  if (VW.Z.s > 1.01) { VW.Z.x += dx; VW.Z.y += dy; vwClamp(); vwApply(false); return; }
+  const now = Date.now(); g.vx = dx / Math.max(1, now - g.lastT); g.lastT = now;
+  g.dragX += dx; g.dragY += dy;
+  if (!g.axis && (Math.abs(g.dragX) > 8 || Math.abs(g.dragY) > 8)) g.axis = Math.abs(g.dragY) > Math.abs(g.dragX) ? 'y' : 'x';
+  const W = vwSW();
+  if (g.axis === 'y') {
+    const down = Math.max(0, g.dragY);
+    VW.track.style.transform = `translate3d(${-VW.idx * W}px,${down}px,0)`;
+    VW.el.style.background = `rgba(0,0,0,${Math.max(0.25, 1 - down / 400)})`;
+  } else if (g.axis === 'x') {
+    let d = g.dragX; const n = VW.ids.length;
+    if ((VW.idx === 0 && d > 0) || (VW.idx === n - 1 && d < 0)) d *= 0.35;
+    VW.track.style.transform = `translate3d(${-VW.idx * W + d}px,0,0)`;
+  }
+}
+function vwUp(e) {
+  if (!VW.P.has(e.pointerId)) return;
+  VW.P.delete(e.pointerId);
+  const g = VW.g; if (!VW.open || !g) return;
+  if (VW.P.size >= 1) {
+    if (g.multi) {
+      // إصبع واحد متبقٍ: نكمل كسحب عادي بدون قفزة
+      g.multi = false; g.moved = 99; g.dragX = 0; g.dragY = 0; g.axis = null; g.lastT = Date.now(); g.pinch = null;
+      if (VW.Z.s <= 1.01) vwResetZoom(); else vwApply(false);
+    }
+    return;
+  }
+  VW.g = null;
+  if (g.multi) { if (VW.Z.s <= 1.01) vwResetZoom(); else { vwClamp(); vwApply(true); } return; }
+  const pt = vwPt(e);
+  if (g.moved < 14 && Date.now() - g.t < 350) { vwTap(pt.x, pt.y); return; }
+  if (VW.Z.s > 1.01) { vwClamp(); vwApply(true); return; }
+  if (g.axis === 'y') {
+    if (g.dragY > 110) { vwClose(); return; }
+    vwSnapTrack(); return;
+  }
+  const W = vwSW(), d = g.dragX, n = VW.ids.length; let next = VW.idx;
+  if ((d < -W * 0.2 || (g.vx < -0.5 && d < -20)) && VW.idx < n - 1) next = VW.idx + 1;
+  else if ((d > W * 0.2 || (g.vx > 0.5 && d > 20)) && VW.idx > 0) next = VW.idx - 1;
+  vwGoto(next, true);
+}
+function vwTap(px, py) {
+  const now = Date.now();
+  if (VW.lastTap && now - VW.lastTap.t < 300 && Math.hypot(px - VW.lastTap.x, py - VW.lastTap.y) < 40) {
+    clearTimeout(VW.tapTimer); VW.lastTap = null;
+    if (VW.Z.s > 1.05) vwResetZoom(); else { vwZoomAt(2.5, px, py); vwApply(true); }
+    return;
+  }
+  VW.lastTap = { t: now, x: px, y: py };
+  clearTimeout(VW.tapTimer);
+  VW.tapTimer = setTimeout(() => { VW.lastTap = null; if (VW.open) { VW.el.classList.toggle('chromeless'); vwRelayout(); } }, 300);
+}
+function vwFullscreen() {
+  const hide = !VW.el.classList.contains('chromeless');
+  VW.el.classList.toggle('chromeless', hide);
+  try {
+    if (hide && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    else if (!hide && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+  vwRelayout();
+}
+function openViewer(ids, start) {
+  vwBuild();
+  const wasOpen = VW.open;
+  VW.ids = ids.slice(); VW.open = true; VW.P.clear(); VW.g = null;
+  VW.track.innerHTML = '';
+  VW.ids.forEach((id, i) => {
+    const sl = document.createElement('div'); sl.className = 'vw-slide'; sl.style.left = (i * 100) + '%';
+    const img = document.createElement('img'); img.className = 'vw-img'; img.alt = 'صورة مرفقة ' + (i + 1); img.draggable = false;
+    img.addEventListener('load', () => { vwFit(img); if (VW.open && VW.track.children[VW.idx] === sl) vwApply(false); });
+    sl.appendChild(img); VW.track.appendChild(sl);
+  });
+  VW.el.classList.add('show'); VW.el.classList.remove('chromeless');
+  if (!wasOpen) { try { history.pushState({ ...(history.state || {}), vw: 1 }, ''); VW.pushed = true; } catch (e) { VW.pushed = false; } }
+  vwGoto(start, false);
+}
+function vwClose(fromPop) {
+  if (!VW.open) return;
+  VW.open = false;
+  VW.el.classList.remove('show', 'chromeless'); VW.el.style.background = '';
+  VW.track.innerHTML = ''; VW.ids = []; VW.P.clear(); VW.g = null; VW.lastTap = null;
+  clearTimeout(VW.tapTimer);
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  const pushed = VW.pushed; VW.pushed = false;
+  if (!fromPop && pushed) { S._pop = () => {}; history.back(); }
+}
+document.addEventListener('keydown', e => {
+  if (!VW.open) return;
+  if (e.key === 'Escape') vwClose();
+  else if (e.key === 'ArrowLeft') vwGoto(VW.idx + 1, true);
+  else if (e.key === 'ArrowRight') vwGoto(VW.idx - 1, true);
+});
+window.addEventListener('resize', () => { if (VW.open) vwRelayout(); });
 function noteSheet(title, sub, needPhoto, onSave, initial, prio) {
   S.sheet = { photos: [], uploading: 0, needPhoto, onSave, pri: false };
   const pick = prio ? `<div class="seg"><button type="button" class="on" data-a="ptype" data-v="n">ملاحظة عادية</button><button type="button" data-a="ptype" data-v="p">ملاحظة أولوية</button></div><div id="pfields" class="col" style="display:none;gap:10px"><label class="fld">الموعد النهائي للمعالجة <span class="dh">(يوم / شهر / سنة)</span><input lang="en-GB" dir="ltr" type="datetime-local" id="due"></label><label class="fld">موعد التذكير <span class="dh">(يوم / شهر / سنة)</span><input lang="en-GB" dir="ltr" type="datetime-local" id="remind"></label></div>` : '';
@@ -972,7 +1191,14 @@ const A = {
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
   rt: d => { S.v.rt = d.t; go('review', true); },
-  lb: d => { const src = S.photos[d.id]; if (!src) return; if (src.startsWith('data:video')) { openSheet(`<div class="lb"><video src="${src}" controls playsinline></video></div><div class="sh-foot"><button class="btn" data-a="close">إغلاق</button></div>`); return; } openSheet(`<div class="lb" data-a="close"><img src="${src}" alt="صورة الملاحظة"></div>`); },
+  lb: d => {
+    const src = S.photos[d.id];
+    if (src && src.startsWith('data:video')) { openSheet(`<div class="lb"><video src="${src}" controls playsinline></video></div><div class="sh-foot"><button class="btn" data-a="close">إغلاق</button></div>`); return; }
+    const grp = d.grp ? d.grp.split(',') : [d.id];
+    const imgs = grp.filter(x => !(S.photos[x] || '').startsWith('data:video'));
+    if (!imgs.length) return;
+    openViewer(imgs, Math.max(0, imgs.indexOf(d.id)));
+  },
   role: d => { const u = S.users[d.u]; if (!u) return; S.users = { ...S.users, [d.u]: { ...u, role: d.r } }; render(); D.setRole(d.u, d.r).then(() => toast(d.r === 'fore' ? 'تفعّل الحساب' : 'توقف الحساب')).catch(fail); },
   eok: d => {
     const id = S.v.apt, inf = aptInfo(id), cur = inf.res[d.it];
@@ -1110,6 +1336,7 @@ window.addEventListener('offline', () => { S.stale = true; render(); });
 
 window.addEventListener('popstate', e => {
   if (S._pop) { const f = S._pop; S._pop = null; if (typeof f === 'function') f(); return; }
+  if (VW.open) { vwClose(true); return; }
   if (sheet.classList.contains('show')) { closeSheetUI(); return; }
   const st = e.state || {};
   if (st.m) { history.back(); return; }

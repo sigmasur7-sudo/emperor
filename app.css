@@ -677,3 +677,10 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden;width:100%}
 input[type="date"],input[type="datetime-local"]{direction:ltr;unicode-bidi:isolate;text-align:left;font-variant-numeric:tabular-nums}
 input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-datetime-edit,input[type="date"]::-webkit-datetime-edit-fields-wrapper,input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper{direction:ltr;unicode-bidi:isolate}
 .dh{font-size:11px;color:var(--mute);font-weight:500}
+
+/* الحد السفلي المنحني للهيدر: الصورة تُقص بمسار موجة + خط ذهبي يتبع نفس المسار */
+.dash .hd2::after{display:none}
+.dash .hd2-art{position:relative;height:118px;margin-top:4px}
+.dash .hd2-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 45%;clip-path:url(#hd2-wave)}
+.dash .hd2-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.dash .hd2-line path{fill:none;stroke:#D4AF37;stroke-width:1.6;stroke-linecap:round;vector-effect:non-scaling-stroke}

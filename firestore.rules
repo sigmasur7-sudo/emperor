@@ -66,9 +66,9 @@ service cloud.firestore {
       allow read, create: if isEng();
       allow update, delete: if false;
     }
-    // قائمة بنود الشقة: الكل يقرأ (الفورمن يحتاجها للفحص)، والمهندس يعدّل الأقسام والفقرات
+    // قائمة بنود الشقة: المهندس والزائر والفورمن يقرأونها، أما الحساب بانتظار الموافقة فلا، والمهندس يعدّل الأقسام والفقرات
     match /checklist/{id} {
-      allow read: if signed();
+      allow read: if isEng() || isViewer() || isFore();
       allow write: if isEng();
     }
     // دعوات الزوار: المهندس يدير، والإيميل صاحب الدعوة يقرأ دعوته فقط

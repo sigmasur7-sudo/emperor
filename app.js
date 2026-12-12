@@ -731,7 +731,7 @@ function vUsers() {
   ${viewerBlock()}
   <div class="h2"><h2>الفورمنية</h2></div>
   ${us.length ? us.map(u => { const r = RL[u.removed ? 'removed' : u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
-    <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role === 'fore' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}${u.role !== 'pending' && !u.removed ? `<button class="btn bad grow" data-a="uremove" data-u="${esc(u.id)}">حذف الفورمن</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
+    <div class="row">${u.role === 'fore' ? `<button class="btn" data-a="pview" data-u="${esc(u.id)}">الصلاحيات</button>` : ''}${u.role !== 'fore' ? `<button class="btn ok grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تفعيل كفورمن</button>` : ''}${u.role !== 'viewer' ? `<button class="btn grow" data-a="role" data-u="${esc(u.id)}" data-r="viewer">تفعيل كزائر</button>` : ''}${u.role === 'fore' ? `<button class="btn bad grow" data-a="role" data-u="${esc(u.id)}" data-r="blocked">إيقاف</button>` : ''}${u.role !== 'pending' && !u.removed ? `<button class="btn bad grow" data-a="uremove" data-u="${esc(u.id)}">حذف الفورمن</button>` : ''}</div></div>`; }).join('') : '<div class="empty">لسه ماكو حسابات</div>'}</div>`;
 }
 
 /* ---------- الزوار (Viewer) ---------- */
@@ -786,7 +786,7 @@ function viewerBlock(us) {
   <div class="card"><input id="vi-name" placeholder="اسم الزائر"><input id="vi-email" type="email" placeholder="الإيميل" dir="ltr"><button class="btn pri" data-a="vInvSave">إضافة زائر</button></div>
   ${invs.map(i => `<div class="card"><div class="row"><b class="grow">${esc(i.name || '')}</b><span class="chip c-wn">بانتظار التسجيل</span></div><span class="mute lat">${esc(i.email)}</span><div class="row"><button class="btn bad grow" data-a="vInvDel" data-e="${esc(i.email)}">حذف الدعوة</button></div></div>`).join('')}
   ${vws.map(u => { const off = u.removed || u.active === false; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || '')}</b><span class="chip ${u.removed ? 'c-bad' : off ? 'c-bad' : 'c-ok'}">${u.removed ? 'محذوف · سجله محفوظ' : off ? 'موقوف' : 'زائر مفعّل'}</span></div><span class="mute lat">${esc(u.email || '')}</span>
-    <div class="row">${u.removed ? '' : off ? `<button class="btn ok grow" data-a="vEnable" data-u="${esc(u.id)}">تفعيل</button>` : `<button class="btn grow" data-a="vDisable" data-u="${esc(u.id)}">إيقاف</button>`}${u.removed ? '' : `<button class="btn bad grow" data-a="vDel" data-u="${esc(u.id)}" data-e="${esc(u.email || '')}">حذف</button>`}</div></div>`; }).join('')}
+    <div class="row">${u.removed ? '' : off ? `<button class="btn ok grow" data-a="vEnable" data-u="${esc(u.id)}">تفعيل</button>` : `<button class="btn grow" data-a="vDisable" data-u="${esc(u.id)}">إيقاف</button>`}${u.removed ? '' : `<button class="btn bad grow" data-a="vDel" data-u="${esc(u.id)}" data-e="${esc(u.email || '')}">حذف</button>`}${u.removed ? '' : `<button class="btn grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تحويل لفورمن</button>`}</div></div>`; }).join('')}
   <button class="btn" data-a="go" data-n="vmon">متابعة الزوار والمشاهدات</button>`;
 }
 
@@ -1401,10 +1401,16 @@ const A = {
   },
   role: d => {
     const u = S.users[d.u]; if (!u || !S.role || S.role !== 'eng') return;
-    const act = d.r === 'fore';
-    const patch = act ? { role: 'fore', removed: false, removedAt: null, removedBy: null } : { role: 'blocked' };
+    // نوع الحساب: فورمن أو زائر (تفعيل أو تغيير لاحقاً)، أو إيقاف. البيانات تبقى كما هي
+    const to = d.r;
+    const patch = to === 'fore' ? { role: 'fore', invited: false, active: true, removed: false, removedAt: null, removedBy: null }
+      : to === 'viewer' ? { role: 'viewer', invited: true, active: true, removed: false, removedAt: null, removedBy: null }
+      : { role: 'blocked' };
     S.users = { ...S.users, [d.u]: { ...u, ...patch } }; render();
-    D.updateUser(d.u, patch).then(() => { auditUser(act ? (u.removed ? 'user_restore' : 'user_activate') : 'user_block', u); toast(act ? 'تم تفعيل الحساب' : 'تم إيقاف الحساب'); }).catch(fail);
+    D.updateUser(d.u, patch).then(() => {
+      auditUser(to === 'blocked' ? 'user_block' : (u.removed ? 'user_restore' : 'user_activate'), u);
+      toast(to === 'blocked' ? 'تم إيقاف الحساب' : to === 'viewer' ? 'تم تفعيل الحساب كزائر' : 'تم تفعيل الحساب كفورمن');
+    }).catch(fail);
   },
   uremove: d => {
     const u = S.users[d.u]; if (!u) return;

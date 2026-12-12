@@ -558,18 +558,28 @@ async function shareOrSave(doc, name) {
   } catch (e) { if (e && e.name === 'AbortError') return; }
   doc.save(name);
 }
+// رسالة فشل واضحة: تذكر المرحلة التي فشلت وسببها
+function bpdfError(stage, e) {
+  if (e && e.type === 'error' && stage === 'تحميل مكتبة PDF') return 'تعذّر تحميل مكتبة PDF. تأكد من اتصال الإنترنت وجرّب مرة ثانية.';
+  const why = (e && e.message) ? e.message : 'خطأ غير معروف';
+  return 'ما انصدر التقرير في مرحلة «' + stage + '»: ' + why;
+}
 async function buildingPdf(b) {
-  let host = null;
+  let host = null, stage = 'بدء';
   toast('جاري تجهيز تقرير البناية…');
   try {
+    stage = 'تحميل مكتبة PDF';
     if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    stage = 'قراءة بيانات البناية';
     const d = bReportData(b), stamp = new Date().toLocaleString('ar-IQ');
+    console.info('[bpdf] building', b, 'apartments', d.apts.length, 'items', ITEMS.length);
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;pointer-events:none;width:794px;background:#fff;direction:rtl;padding:12px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#1E1B26;font-size:11px';
     document.body.appendChild(host);
     host.innerHTML = `<style>${BP_CSS}</style>`;
     const cap = async html => { const el = document.createElement('div'); el.innerHTML = html; host.appendChild(el); try { return await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: 794, windowWidth: 794 }); } finally { el.remove(); } };
+    stage = 'رسم الترويسة';
     const hdr = await cap(bpHeaderHtml(b, stamp));
     const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const M = 10, W = 190, PH = 297, FOOT = 10, hH = hdr.height / (hdr.width / W);
@@ -577,8 +587,10 @@ async function buildingPdf(b) {
     const drawHdr = () => doc.addImage(hdr.toDataURL('image/jpeg', 0.92), 'JPEG', M, M, W, hH);
     drawHdr();
     let y = top;
-    for (const html of bpBlocks(d)) {
-      const cv = await cap(html);
+    const blocks = bpBlocks(d);
+    for (let bi = 0; bi < blocks.length; bi++) {
+      stage = 'رسم الصفحة ' + (bi + 1) + ' من ' + blocks.length;
+      const cv = await cap(blocks[bi]);
       let h = cv.height / (cv.width / W), w = W;
       const avail = PH - FOOT - top;
       if (h > avail) { const k = avail / h; w = W * k; h = avail; }
@@ -586,15 +598,20 @@ async function buildingPdf(b) {
       doc.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', M + (W - w) / 2, y, w, h);
       y += h + 3;
     }
+    stage = 'تجهيز ملف PDF';
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(`EMPEROR · Building ${b} · Page ${i} of ${n}`, 105, PH - 5, { align: 'center' }); }
     const dt = new Date(), name = `EMPEROR-${b}-${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}-${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}.pdf`;
     S.bpdf = { doc, name, b };
-    const url = doc.output('bloburl');
+    const blob = doc.output('blob');
+    if (!blob || !blob.size) throw new Error('الملف طلع فارغ');
+    const url = URL.createObjectURL(blob);
+    toast('تم إنشاء التقرير: ' + name);
+    console.info('[bpdf] ok', name, blob.size, 'bytes', n, 'pages');
     openSheet(`<h3>معاينة تقرير البناية ${bpEsc(b)}</h3><iframe src="${url}" title="معاينة التقرير" style="width:100%;height:58vh;border:0;border-radius:14px;background:#fff"></iframe>
       <div class="row"><button class="btn pri grow" data-a="bpdfsave">حفظ / مشاركة PDF</button><button class="btn" data-a="bpdf" data-b="${bpEsc(b)}">إعادة الإصدار</button></div>
       <div class="row"><button class="btn grow" data-a="close">إغلاق</button></div>`);
-  } catch (e) { console.error(e); toast('ما انصدر التقرير. تأكد من الإنترنت وجرب ثاني'); }
+  } catch (e) { console.error('[bpdf] failed at', stage, e); toast(bpdfError(stage, e)); }
   finally { if (host) host.remove(); }
 }
 function pdfAsk(id) {

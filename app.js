@@ -626,9 +626,26 @@ function vReview() {
   `<div class="wrap"><div class="note c-p">${ic.lock} الاعتماد والتعديل والإرجاع من صلاحية المهندس فقط</div>
   ${groups.length ? groups.map(g => { const s = g[0], r = s.rv, ok = s.v === 'ok'; const keys = g.map(x => x.id).join(',');
     return `<div class="card"><div class="row"><button class="chip c-p" data-a="apt" data-id="${esc(s.apt)}">${esc(lbl(s.apt))}</button><b class="grow" style="font-size:13px">${esc(nameOf(s.by))}</b>${r ? `<span class="chip ${r.status === 'ok' ? 'c-ok' : 'c-bad'}">${r.status === 'ok' ? 'تم الاستلام' : 'مرفوضة'}</span>` : `<span class="chip c-wn">جديد</span>`}</div>
-    ${ok ? `<span style="font-size:14px">✓ ${g.length} بند مطابق: <span class="mute">${g.map(x => esc(IT[x.it] ? IT[x.it].ar : '')).join('، ')}</span></span>` : `<span class="mute">${esc(IT[s.it] ? IT[s.it].ar : '')}</span><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}`}
+    ${ok ? `<span style="font-size:14px">✓ ${g.length} بند مطابق: <span class="mute">${g.map(x => esc(IT[x.it] ? IT[x.it].ar : '')).join('، ')}</span></span>` : `<div class="rv-loc" data-a="rdet" data-keys="${esc(keys)}"><span class="rv-room">📍 ${esc(roomOf(s.it))}</span><b class="rv-it">${esc(IT[s.it] ? IT[s.it].ar : '')}</b><span style="font-size:14px">${esc(s.text)}</span>${thumbs(s.photos)}<span class="rv-more">عرض التفاصيل والصور</span></div>`}
     <span class="mute" style="font-size:11px">${ago(s.at)}${r && r.note ? ' · ملاحظة المهندس: ' + esc(r.note) : ''}</span>
     ${!r ? `<div class="row"><button class="btn ok grow" data-a="rok" data-keys="${esc(keys)}">اعتماد</button><button class="btn grow" data-a="apt" data-id="${esc(s.apt)}">تعديل</button><button class="btn bad grow" data-a="rback" data-keys="${esc(keys)}">إرجاع</button></div>` : ''}</div>`; }).join('') : `<div class="empty">${tab === 'new' ? 'ماكو تحديثات جديدة' : 'لسه ماكو مراجعات'}</div>`}</div>`;
+}
+
+const roomOf = it => (IT[it] ? SECTIONS[IT[it].sec].ar : '');
+const roomEnOf = it => (IT[it] ? SECTIONS[IT[it].sec].en : '');
+function vRevDet() {
+  const keys = (S.v.rk || '').split(',').filter(Boolean), subs = keys.map(k => S.subs[k]).filter(Boolean);
+  if (!subs.length) return header({ title: 'تفاصيل الفقرة', back: 'review' }) + '<div class="wrap"><div class="empty">ما لقينا هذي الفقرة. يمكن انحذفت أو تحدّثت.</div></div>';
+  const s0 = subs[0], r = s0.rv, apt = s0.apt, ids = keys.join(',');
+  const statusChip = r ? `<span class="chip ${r.status === 'ok' ? 'c-ok' : 'c-bad'}">${r.status === 'ok' ? 'تم الاستلام' : 'مرفوضة'}</span>` : '<span class="chip c-wn">بانتظار قرارك</span>';
+  const items = subs.map(s => {
+    const it = IT[s.it] || {}, photos = s.photos || [], grp = photos.join(',');
+    return `<div class="card rvd-item"><div class="rv-room big">📍 ${esc(roomOf(s.it))}</div><span class="mute">${esc(roomEnOf(s.it))}</span><b class="rvd-it">${esc(it.ar || '')}</b><span class="mute">${esc(it.en || '')}</span>${s.v === 'ok' ? '<span class="chip c-ok" style="align-self:flex-start">✓ مطابق</span>' : `<div class="rvd-txt">${esc(s.text || 'بدون وصف')}</div>`}${photos.length ? `<div class="rvd-photos">${photos.map(x => `<button class="rvd-ph" data-a="lb" data-id="${esc(x)}" data-grp="${esc(grp)}" aria-label="تكبير الصورة"><img data-ph="${esc(x)}" alt="صورة الملاحظة"></button>`).join('')}</div><span class="mute">اضغط الصورة للتكبير، واسحب للتنقل بين الصور</span>` : '<span class="mute">ما أرفق الفورمن صور</span>'}<div class="rvd-meta"><span>الفورمن: <b>${esc(nameOf(s.by))}</b></span><span>وقت الإرسال: ${esc(fDT(s.at || 0))}</span></div></div>`;
+  }).join('');
+  const decide = r
+    ? (r.note ? `<div class="note c-bad">ملاحظة المهندس: ${esc(r.note)}</div>` : '')
+    : `<div class="row"><button class="btn ok grow" data-a="rok" data-keys="${esc(ids)}">اعتماد</button><button class="btn grow" data-a="apt" data-id="${esc(apt)}">تعديل</button><button class="btn bad grow" data-a="rback" data-keys="${esc(ids)}">إرجاع</button></div>`;
+  return header({ title: 'تفاصيل الفقرة', sub: lbl(apt), back: 'review' }) + `<div class="wrap"><div class="row"><span class="grow"></span>${statusChip}</div>${items}<div class="card rvd-dec">${decide}</div></div>`;
 }
 
 /* ---------- صلاحيات المستخدمين (المهندس فقط) ---------- */
@@ -759,7 +776,7 @@ function render() {
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   const v = S.v.n;
-  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
+  const map = { home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
   const showNav = ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : vHome))() + (showNav ? nav() : '');
@@ -1191,6 +1208,7 @@ const A = {
   snagtab: d => { S.v.st = d.st; go('snags', S.v.n === 'snags'); },
   sb: d => { S.v.sb = d.b; go('snags', true); },
   rt: d => { S.v.rt = d.t; go('review', true); },
+  rdet: d => { S.v.rk = d.keys; go('rdet'); },
   lb: d => {
     const src = S.photos[d.id];
     if (src && src.startsWith('data:video')) { openSheet(`<div class="lb"><video src="${src}" controls playsinline></video></div><div class="sh-foot"><button class="btn" data-a="close">إغلاق</button></div>`); return; }

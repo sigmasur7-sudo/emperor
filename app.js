@@ -485,7 +485,7 @@ const BP_CSS = `.bp{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;dire
 .bp .apt{margin-top:10px;border:1px solid #DCD3EE;border-radius:10px;overflow:hidden}
 .bp .apt-h{background:#F6F2FC;padding:6px 10px;font-weight:800;color:#3B2667;display:flex;justify-content:space-between}
 .bp .apt-h span{font-weight:700}`;
-const BP_STAT = { done: ['مكتملة', 'done'], fail: ['غير مكتملة', 'fail'], pend: ['غير مفحوصة', 'pend'] };
+const BP_STAT = { done: ['مكتملة', 'done'], fail: ['غير مكتملة', 'fail'], pend: ['لم يتم الفحص', 'pend'] };
 const BP_SNAG = { open: 'مفتوحة', fixed: 'تم إصلاحها (بانتظار الفحص)', closed: 'مغلقة' };
 // كل بيانات البناية المعروضة في التقرير، من الحالة المحفوظة الآن فقط
 function bReportData(b) {
@@ -579,7 +579,7 @@ const BX_CSS = `.bx{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;dire
 .bx td{padding:6px;border-bottom:1px solid #EFEAF7;vertical-align:top;text-align:right}
 .bx .done-box{background:#DDF3E7;color:#1F7A4D;border-radius:14px;padding:18px;font-weight:800;text-align:center;font-size:15px;margin-top:10px}
 .bx .mute{color:#6B6680;font-size:11.5px}`;
-const BP_STAT2 = { fail: ['غير مطابق', 'f'], pend: ['لم يُفحص', 'p'] };
+const BP_STAT2 = { fail: ['غير مكتملة', 'f'], pend: ['لم يتم الفحص', 'p'] };
 const BP_SNAG2 = { open: 'مفتوحة', fixed: 'بانتظار الفحص', closed: 'مغلقة' };
 const BP_BAR = pc => `<div class="bar"><i class="${pc >= 100 ? 'full' : ''}" style="width:${Math.min(100, pc)}%"></i></div>`;
 function bpStatusLabel(st) { return st === 'done' ? ['مكتمل', 'ok'] : st === 'ready' ? ['جاهز للاعتماد', 'ok'] : st === 'snag' ? ['بانتظار الإصلاح', 'prog'] : ['بانتظار الفحص', 'no']; }

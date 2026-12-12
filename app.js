@@ -782,8 +782,7 @@ function viewerBlock(us) {
   const invs = Object.values(S.invites).filter(i => !Object.values(S.users).some(u => (u.email || '').toLowerCase() === (i.email || '').toLowerCase()));
   const vws = Object.values(S.users).filter(u => u.invited);
   return `<div class="h2"><h2>الزوار</h2></div>
-  <div class="note c-p">الزائر يشوف كل شيء بالتطبيق بدون تعديل. ادخل اسمه وإيميله، وإذا سجّل بنفس الإيميل يصير زائر تلقائياً.</div>
-  <div class="card"><input id="vi-name" placeholder="اسم الزائر"><input id="vi-email" type="email" placeholder="الإيميل" dir="ltr"><button class="btn pri" data-a="vInvSave">إضافة زائر</button></div>
+  <div class="note c-p">الزائر يسجل حسابه بنفسه، ويظهر في قائمة الحسابات بانتظار الموافقة. فعّله من هناك كزائر.</div>
   ${invs.map(i => `<div class="card"><div class="row"><b class="grow">${esc(i.name || '')}</b><span class="chip c-wn">بانتظار التسجيل</span></div><span class="mute lat">${esc(i.email)}</span><div class="row"><button class="btn bad grow" data-a="vInvDel" data-e="${esc(i.email)}">حذف الدعوة</button></div></div>`).join('')}
   ${vws.map(u => { const off = u.removed || u.active === false; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || '')}</b><span class="chip ${u.removed ? 'c-bad' : off ? 'c-bad' : 'c-ok'}">${u.removed ? 'محذوف · سجله محفوظ' : off ? 'موقوف' : 'زائر مفعّل'}</span></div><span class="mute lat">${esc(u.email || '')}</span>
     <div class="row">${u.removed ? '' : off ? `<button class="btn ok grow" data-a="vEnable" data-u="${esc(u.id)}">تفعيل</button>` : `<button class="btn grow" data-a="vDisable" data-u="${esc(u.id)}">إيقاف</button>`}${u.removed ? '' : `<button class="btn bad grow" data-a="vDel" data-u="${esc(u.id)}" data-e="${esc(u.email || '')}">حذف</button>`}${u.removed ? '' : `<button class="btn grow" data-a="role" data-u="${esc(u.id)}" data-r="fore">تحويل لفورمن</button>`}</div></div>`; }).join('')}
@@ -1269,9 +1268,9 @@ function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || 
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
 /* ---------- الإجراءات ---------- */
-const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvSave|vInvDel|vEnable|vDisable|vDel)$/;
+const ENG_ONLY = /^(eok|efail|approve|unapprove|sfix|sopen|sclose|sdel|rok|rback|role|vInvDel|vEnable|vDisable|vDel)$/;
 // أفعال الكتابة اللي الزائر ما يكدر يستخدمها (الواجهة تخفيها، والمعالج يمنعها، والقواعد تمنعها بالسيرفر)
-const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvSave|vInvDel|vEnable|vDisable|vDel)$/;
+const VIEW_BLOCK = /^(ck[A-Za-z]+|eok|efail|approve|unapprove|sfix|sopen|sdel|sclose|rok|rback|fok|ffail|fsend|role|uremove|ni|cam|vInvDel|vEnable|vDisable|vDel)$/;
 const VIEWER_VIEWS = ['vhome', 'blds', 'bldg', 'sec', 'apt', 'snags'];
 const APP_URL = 'https://sigmasur7-sudo.github.io/emperor/';
 function copyAppLink() {
@@ -1426,20 +1425,6 @@ const A = {
     copyAppLink();
   },
   copyApp: () => copyAppLink(),
-  vInvSave: async () => {
-    const n = (document.getElementById('vi-name') || {}).value || '', e = ((document.getElementById('vi-email') || {}).value || '').trim().toLowerCase();
-    if (!e || !/^\S+@\S+\.\S+$/.test(e)) return toast('اكتب إيميل صحيح');
-    if (D.isEngEmail(e)) return toast('هذا إيميل مهندس، ما يحتاج دعوة');
-    const ex = Object.values(S.users).find(u => (u.email || '').toLowerCase() === e);
-    if (ex && ex.role === 'fore' && !ex.removed) return toast('هذا الإيميل عنده حساب فورمن فعّال');
-    try {
-      await D.setInvite(e, { name: n.trim() || e.split('@')[0], active: true, createdAt: Date.now(), createdBy: S.email });
-      // إذا الإيميل سجّل قبل الدعوة، نحوّل حسابه لزائر مباشرة
-      if (ex) await D.updateUser(ex.id, { role: 'viewer', invited: true, active: true, removed: false, removedAt: null, removedBy: null, name: n.trim() || ex.name || e.split('@')[0] });
-      document.getElementById('vi-name').value = ''; document.getElementById('vi-email').value = '';
-      toast('تم إضافة الزائر');
-    } catch (er) { fail(er); }
-  },
   vInvDel: d => confirmSheet('حذف دعوة الزائر', 'الإيميل ما يقدر يسجل كزائر بعد.', 'حذف الدعوة', () => { D.deleteInvite(d.e).then(() => toast('تم حذف الدعوة')).catch(fail); }),
   vEnable: d => { D.updateUser(d.u, { active: true }).then(() => toast('تم تفعيل الزائر')).catch(fail); },
   vDisable: d => { D.updateUser(d.u, { active: false }).then(() => toast('تم إيقاف الزائر · سجل مشاهداته محفوظ')).catch(fail); },

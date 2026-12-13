@@ -221,14 +221,14 @@ function vHome() {
     <div class="ov-top">
       <div class="ov-title">
         <span class="ov-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/></svg></span>
-        <div><h2>نسبة الإنجاز العام للمشروع</h2><p>${t.done} من ${all} شقة مكتملة</p></div>
+        <div><h2>نسبة الإنجاز العام للمشروع</h2><p>${S.aptsReady ? `${t.done} من ${all} شقة مكتملة` : 'جاري تحميل البيانات…'}</p></div>
       </div>
-      <div class="ov-pct"><b>${Math.min(100, Math.max(0, pct))}%</b></div>
+      <div class="ov-pct"><b>${S.aptsReady ? Math.min(100, Math.max(0, pct)) + '%' : '…'}</b></div>
     </div>
     <div class="ov-bar" role="progressbar" aria-label="نسبة الإنجاز العام" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.max(0, pct))}"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></div>
     <div class="ov-foot">
-      <span class="ov-st"><span class="ov-ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>المكتملة: <b>${t.done}</b></span>
-      <span class="ov-st"><span class="ov-lay"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>المتبقية: <b>${Math.max(0, all - t.done)}</b></span>
+      <span class="ov-st"><span class="ov-ck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>المكتملة: <b>${S.aptsReady ? t.done : '…'}</b></span>
+      <span class="ov-st"><span class="ov-lay"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>المتبقية: <b>${S.aptsReady ? Math.max(0, all - t.done) : '…'}</b></span>
     </div>
   </section>
   <div class="tiles big">

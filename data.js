@@ -2,7 +2,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { getMessaging, getToken, onMessage, isSupported } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY } from './config.js';
 
 export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAILS.length);
@@ -63,11 +62,14 @@ export const addSub = (id, data) => setDoc(doc(db, 'subs', id), data);
 export const reviewSub = (id, rv) => updateDoc(doc(db, 'subs', id), { rv });
 // رموز الأجهزة للإشعارات (المهندس بس)
 export const saveToken = (token, data) => setDoc(doc(db, 'fcmTokens', token), data);
+// حزمة الإشعارات تُحمَّل عند الحاجة فقط (المهندس)، حتى لا تبطئ فتح التطبيق للبقية
+const loadMsg = () => import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
 export async function webPushToken(reg) {
-  if (!(await isSupported())) return null;
-  return getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  const m = await loadMsg();
+  if (!(await m.isSupported())) return null;
+  return m.getToken(m.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
 }
-export async function onWebPush(cb) { if (await isSupported()) onMessage(getMessaging(app), cb); }
+export async function onWebPush(cb) { const m = await loadMsg(); if (await m.isSupported()) m.onMessage(m.getMessaging(app), cb); }
 export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
 export const updateUser = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 // قائمة بنود الشقة (الأقسام والفقرات): وثيقة واحدة يكتبها المهندس فقط

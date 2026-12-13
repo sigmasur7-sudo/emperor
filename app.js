@@ -74,7 +74,7 @@ const S = { role: null, uid: null, email: '', me: null, invites: {}, views: {}, 
 const app = document.getElementById('app'), sheet = document.getElementById('sheet');
 const logo = '<img src="icons/mark.png" alt="شعار Emperor Hills" width="30" height="46">';
 function ago(t) { if (!t) return ''; const m = Math.floor((now() - t) / 60000); if (m < 1) return 'Just now'; if (m < 60) return m + ' min ago'; const h = Math.floor(m / 60); if (h < 24) return h + ' h ago'; return Math.floor(h / 24) + ' d ago'; }
-function toast(msg) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); }
+function toast(msg, onTap) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; if (onTap) { d.style.pointerEvents = 'auto'; d.onclick = () => { d.remove(); onTap(); }; } document.body.appendChild(d); setTimeout(() => d.remove(), onTap ? 6000 : 2800); }
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 function fail(e) { console.error(e); const c = e && e.code; toast(c === 'permission-denied' ? 'ما عندك صلاحية لهذا العمل' : c === 'resource-exhausted' ? 'وصلتوا حد الاستخدام اليومي المجاني، جرب باچر' : 'ما انحفظ، تأكد من الإنترنت'); }
 const AUTHERR = { 'auth/invalid-credential': 'الإيميل أو الرمز غلط', 'auth/wrong-password': 'الرمز غلط', 'auth/user-not-found': 'ماكو حساب بهذا الإيميل', 'auth/email-already-in-use': 'هذا الإيميل عنده حساب، سجّل دخول', 'auth/weak-password': 'الرمز لازم 6 أحرف أو أكثر', 'auth/invalid-email': 'الإيميل مو صحيح', 'auth/network-request-failed': 'ماكو إنترنت', 'auth/too-many-requests': 'محاولات كثيرة، انتظر شوية' };
@@ -1907,12 +1907,13 @@ function stop() { S.unsubs.forEach(u => { try { u(); } catch (e) {} }); S.unsubs
 const myBuildings = () => (S.me && Array.isArray(S.me.buildings) ? S.me.buildings : []);
 const inMyScope = id => S.role === 'eng' || myBuildings().includes(String(id || '').split('-')[0]);
 function startData() {
+  S.aptsReady = false; S.snagsReady = false;
   const err = e => { console.error(e); };
   const mark = cache => { S.stale = cache && !navigator.onLine; };
   const sc = S.role === 'fore' ? ['building', 'in', myBuildings().length ? myBuildings() : ['__none__']] : null;
   S.unsubs.push(D.watchChecklist(cfg => { applyChecklist(cfg); render(); }, () => { applyChecklist(null); render(); }));
-  S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; mark(c); render(); }, err, sc));
-  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; mark(c); render(); checkReminders(); }, err, sc));
+  S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; S.aptsReady = true; mark(c); render(); tryOpenTarget(); }, err, sc));
+  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; S.snagsReady = true; mark(c); render(); checkReminders(); tryOpenTarget(); }, err, sc));
   if (S.role === 'eng') {
     S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err));
     S.unsubs.push(D.watchViews(m => { S.views = m; render(); }, err)); S.unsubs.push(D.watchInvites(m => { S.invites = m; render(); }, err));
@@ -1965,6 +1966,60 @@ else {
 setInterval(() => checkReminders(), 60000);
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
+/* ---------- فتح الملاحظة من الإشعار ---------- */
+// بيانات الإشعار تنحفظ بالجلسة حتى يكتمل تسجيل الدخول وتحميل البيانات، فلا تضيع وجهة الانتقال
+function readTarget(o) {
+  o = o || {};
+  const t = { type: String(o.type || ''), buildingId: String(o.buildingId || ''), floorId: String(o.floorId || ''), aptId: String(o.aptId || ''), itemId: String(o.itemId || ''), noteId: String(o.noteId || '') };
+  return (t.aptId || t.noteId) ? t : null;
+}
+function storeTarget(t) { try { if (t) sessionStorage.setItem('emp_target', JSON.stringify(t)); } catch (e) { /* بدون تخزين الجلسة */ } }
+function peekTarget() { try { const r = sessionStorage.getItem('emp_target'); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+function clearTarget() { try { sessionStorage.removeItem('emp_target'); } catch (e) { /* تجاهل */ } }
+function msgSheet(text) { openSheet(`<h3>الإشعار</h3><p class="mute">${esc(text)}</p><button class="btn pri" data-a="close">حسناً</button>`); }
+// يفتح الشقة والقسم والبند، ويوسّع البند ليظهر ملاحظته، ويميّزه بالشاشة
+function openNoteTarget(apt, it, sn) {
+  const parts = apt.split('-');
+  S.v.b = parts[0]; S.v.fl = Number(parts[1] || 0); S.v.apt = apt;
+  const si = SECS.findIndex(sc => sc.items.some(x => x.id === it));
+  S.v.sec = si < 0 ? 0 : si;
+  S.v.ex = S.v.ex || {};
+  if (it) S.v.ex[apt + '|' + it] = true;
+  S.v.hl = it || '';
+  go('sec');
+  setTimeout(() => {
+    const el = it ? document.querySelector('[data-a="ctog"][data-it="' + CSS.escape(it) + '"]') : null;
+    if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center' }); }
+  }, 120);
+}
+// يحاول فتح الملاحظة فقط بعد أن تكون الحالة جاهزة: الدور معروف، والشقق والملاحظات محمّلة
+function tryOpenTarget() {
+  const t = peekTarget(); if (!t) return;
+  if (!S.role || S.role === 'out') return;          // ينتظر تسجيل الدخول
+  if (!S.aptsReady || !S.snagsReady) return;        // ينتظر تحميل البيانات
+  clearTarget();
+  if (S.role === 'pending' || S.role === 'blocked') return msgSheet('حسابك بانتظار الموافقة أو موقوف، ما تكدر تفتح هذه الملاحظة.');
+  const sn = t.noteId ? S.snags[t.noteId] : null;
+  if (t.noteId && !sn) return msgSheet('الملاحظة لم تعد موجودة، أو ما عندك صلاحية الوصول إليها.');
+  const apt = (sn && sn.apt) || t.aptId;
+  if (!apt) return msgSheet('هذا الإشعار ما يحتوي على بيانات كافية لفتح الملاحظة.');
+  if (S.role === 'fore' && !myBuildings().includes(apt.split('-')[0])) return msgSheet('ما عندك صلاحية الوصول لهذه البناية.');
+  openNoteTarget(apt, (sn && sn.it) || t.itemId || '', sn ? sn.id : '');
+}
+// عند فتح التطبيق من إشعار (رابط الويب): نقرأ البيانات ونمسح الرابط
+(function readDeepLinkOnBoot() {
+  try {
+    const qp = new URLSearchParams(location.search);
+    const t = readTarget({ type: qp.get('type'), buildingId: qp.get('buildingId'), floorId: qp.get('floorId'), aptId: qp.get('aptId'), itemId: qp.get('itemId'), noteId: qp.get('noteId') });
+    if (t) { storeTarget(t); history.replaceState(history.state, '', location.pathname); }
+  } catch (e) { /* رابط بدون بيانات */ }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => {
+    if (!e.data || e.data.type !== 'open-target') return;
+    const t = readTarget(e.data.target); if (!t) return;
+    storeTarget(t); tryOpenTarget();
+  });
+})();
+
 /* إشعارات المهندس: ويب (FCM) وأندرويد (Capacitor) */
 function setupPush() {
   if (S.pushOn) return; S.pushOn = true;
@@ -1976,7 +2031,7 @@ function setupPush() {
       const reg = await navigator.serviceWorker.ready;
       const tok = await D.webPushToken(reg);
       if (tok) await D.saveToken(tok, { uid: S.uid, email: S.email, platform: 'web', at: now() });
-      D.onWebPush(p => toast((p.notification && p.notification.title) || 'EMPEROR'));
+      D.onWebPush(p => { const title = (p.notification && p.notification.title) || 'EMPEROR'; const t = readTarget(p.data); if (t) toast(title + ' · اضغط للفتح', () => { storeTarget(t); tryOpenTarget(); }); else toast(title); });
     } catch (e) { console.error(e); }
   };
   if (Notification.permission === 'granted') go();
@@ -1989,6 +2044,7 @@ async function nativePush() {
     if (p.receive !== 'granted') return;
     P.addListener('registration', t => D.saveToken(t.value, { uid: S.uid, email: S.email, platform: 'android', at: now() }).catch(fail));
     P.addListener('registrationError', e => console.error(e));
+    P.addListener('pushNotificationActionPerformed', ev => { const t = readTarget(ev && ev.notification && ev.notification.data); if (t) { storeTarget(t); tryOpenTarget(); } });
     await P.register();
   } catch (e) { console.error(e); }
 }

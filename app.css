@@ -789,3 +789,6 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 
 /* زر تقرير البناية */
 .bp-row{display:flex;gap:8px}
+
+/* الملاحظة المفتوحة من الإشعار */
+.hl{box-shadow:0 0 0 3px #B9A6E8;border-radius:14px}

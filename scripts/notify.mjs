@@ -1,9 +1,9 @@
 // إشعارات المهندس: تشتغل من GitHub Actions كل 15 دقيقة، وترسل للأجهزة المسجلة بمجموعة fcmTokens.
 // أول تشغيل يسجل الحالة الحالية بدون إرسال، حتى ما ينرسل كل شي قديم دفعة وحدة.
 import admin from 'firebase-admin';
+import { dataOf } from './notify-payload.mjs';
 
 const TOTAL = 62;                 // عدد بنود الفحص لكل شقة (نفس ITEMS بـapp.js)
-const LINK = 'https://sigmasur7-sudo.github.io/emperor/';
 const MAX_PER_RUN = 10;           // حد الإرسال بكل تشغيل حتى ما يصير سبام
 const DAY = 86400000;
 
@@ -36,22 +36,22 @@ const events = [];
 for (const [id, a] of Object.entries(apts)) {
   const done = Object.values(a.res || {}).filter(Boolean).length;
   if (!a.approved && done >= TOTAL && !openByApt.get(id)) {
-    events.push({ key: 'ready:' + id, title: 'شقة جاهزة للاعتماد', body: `الشقة ${id} فحصها كامل وكل الملاحظات مغلقة` });
+    events.push({ key: 'ready:' + id, title: 'شقة جاهزة للاعتماد', body: `الشقة ${id} فحصها كامل وكل الملاحظات مغلقة`, ref: { type: 'apt', apt: id } });
   }
 }
 for (const s of snags) {
   if (s.status === 'open') {
     const txt = s.text ? ' — ' + String(s.text).slice(0, 80) : '';
-    events.push({ key: 'snag:' + s.id, title: 'ملاحظة جديدة', body: `الشقة ${s.apt}${txt}` });
+    events.push({ key: 'snag:' + s.id, title: 'ملاحظة جديدة', body: `الشقة ${s.apt}${txt}`, ref: { type: 'snag', apt: s.apt, it: s.it, sn: s.id } });
   }
   if (s.pri && s.status !== 'closed' && s.due) {
     const due = typeof s.due === 'number' ? s.due : Date.parse(s.due);
-    if (due && due < now) events.push({ key: `pri:${s.id}:late`, title: 'ملاحظة أولوية متأخرة', body: `الشقة ${s.apt}` });
-    else if (due && due - now < DAY) events.push({ key: `pri:${s.id}:soon`, title: 'ملاحظة أولوية قريبة الموعد', body: `الشقة ${s.apt}` });
+    if (due && due < now) events.push({ key: `pri:${s.id}:late`, title: 'ملاحظة أولوية متأخرة', body: `الشقة ${s.apt}`, ref: { type: 'snag', apt: s.apt, it: s.it, sn: s.id } });
+    else if (due && due - now < DAY) events.push({ key: `pri:${s.id}:soon`, title: 'ملاحظة أولوية قريبة الموعد', body: `الشقة ${s.apt}`, ref: { type: 'snag', apt: s.apt, it: s.it, sn: s.id } });
   }
 }
 for (const s of subs) {
-  if (!s.rv) events.push({ key: 'sub:' + s.id, title: 'إرسال من الفورمن ينتظر المراجعة', body: `الشقة ${s.apt}` });
+  if (!s.rv) events.push({ key: 'sub:' + s.id, title: 'إرسال من الفورمن ينتظر المراجعة', body: `الشقة ${s.apt}`, ref: { type: 'sub', apt: s.apt, it: '', sn: '' } });
 }
 
 const currentKeys = new Set(events.map(e => e.key));
@@ -71,7 +71,10 @@ async function sendAll(list, e) {
     const r = await messaging.sendEachForMulticast({
       tokens: chunk,
       notification: { title: e.title, body: e.body },
-      webpush: { fcmOptions: { link: LINK } },
+      // البيانات تكفي لفتح الشاشة الصحيحة. ما نضيف رابط هنا حتى لا يفتح المتصفح نافذة ثانية
+      data: dataOf(e.ref),
+      android: { priority: 'high' },
+      webpush: { headers: { Urgency: 'high' } },
     });
     r.responses.forEach((x, j) => {
       const code = x.error && x.error.code;

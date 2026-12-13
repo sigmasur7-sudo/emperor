@@ -113,12 +113,16 @@ export async function uploadPhotoR2(origBlob, dispBlob, meta) {
     try {
       const r = await fetch(WORKER_URL + '/api/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + await idToken() }, body: fd });
       if (r.status === 201 || r.status === 200) return r.json();
-      if (r.status === 403) throw Object.assign(new Error('forbidden'), { final: true });
-      if (r.status >= 400 && r.status < 500) throw Object.assign(new Error('upload-' + r.status), { final: true });
-      lastErr = new Error('upload-' + r.status);
+      // اسم المرحلة من Worker (إن وُجد) ورمز الحالة، للتشخيص فقط
+      const body = await r.json().catch(() => ({}));
+      const info = { stage: typeof body.stage === 'string' ? body.stage : '', status: r.status };
+      if (r.status === 403) throw Object.assign(new Error('forbidden'), { final: true, ...info });
+      if (r.status >= 400 && r.status < 500) throw Object.assign(new Error('upload-' + r.status), { final: true, ...info });
+      lastErr = Object.assign(new Error('upload-' + r.status), info);
     } catch (e) {
-      if (e.final) throw e;
-      lastErr = e;
+      if (e.final || e.message === 'no-auth') throw e;
+      // خطأ شبكة أو اتصال (لا توجد استجابة من الخادم)
+      lastErr = Object.assign(new Error('network'), { stage: 'network', status: 0 });
     }
     await new Promise(res => setTimeout(res, 800 * (i + 1)));
   }

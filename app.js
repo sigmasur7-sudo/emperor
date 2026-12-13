@@ -1532,7 +1532,9 @@ sheet.addEventListener('change', async e => {
       }
     } catch (err) {
       console.error(err);
-      toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : err.message === 'forbidden' ? 'ما عندك صلاحية رفع صور لهذا المبنى' : err.message === 'orig-big' ? 'الصورة كبيرة جداً (الحد 8 ميغابايت)' : 'ما انحفظ الملف، جرب ثاني');
+      // رمز التشخيص يظهر للمهندس فقط: اسم المرحلة (من Worker) أو نوع الخطأ، ورمز الحالة إن وُجد
+      const diag = err.stage ? ` [${err.stage}${err.status ? ' ' + err.status : ''}]` : '';
+      toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : err.message === 'forbidden' ? 'ما عندك صلاحية رفع صور لهذا المبنى' : err.message === 'orig-big' ? 'الصورة كبيرة جداً (الحد 8 ميغابايت)' : 'ما انحفظ الملف، جرب ثاني' + (S.role === 'eng' ? diag : ''));
     }
     if (S.sheet) { S.sheet.uploading--; drawPh(); }
   }

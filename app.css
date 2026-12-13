@@ -792,3 +792,21 @@ input[type="date"]::-webkit-datetime-edit,input[type="datetime-local"]::-webkit-
 
 /* الملاحظة المفتوحة من الإشعار */
 .hl{box-shadow:0 0 0 3px #B9A6E8;border-radius:14px}
+
+/* نسبة الإنجاز العام للمشروع: تصميم أفقي بدون دوائر، والقيم من البيانات الحقيقية */
+.dash .hero2.ov{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:16px 16px 14px;border-radius:24px;background:linear-gradient(135deg,#2A1758 0%,#3E2379 55%,#5B3AA0 100%);overflow:hidden}
+.ov-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.ov-title{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.ov-ico{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex:none}
+.ov-title h2{margin:0;font-size:14px;font-weight:800;line-height:1.35;color:#fff;overflow-wrap:anywhere;min-width:0}
+.ov-title p{margin:3px 0 0;font-size:12px;font-weight:600;line-height:1.4;color:rgba(255,255,255,.8);min-width:0}
+.ov-pct{flex:none;min-width:66px;padding:6px 12px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.2);text-align:center}
+.ov-pct b{display:block;font-size:22px;font-weight:800;line-height:1.1;color:#fff;direction:ltr;font-variant-numeric:tabular-nums}
+.ov-bar{height:12px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;position:relative;direction:ltr}
+.ov-bar i{position:absolute;top:0;bottom:0;left:0;display:block;border-radius:99px;background:linear-gradient(90deg,#C9A8FF,#EFE4FF);transition:width .6s ease}
+.ov-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ov-st{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:rgba(255,255,255,.9);white-space:nowrap}
+.ov-st b{font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.ov-ck{width:20px;height:20px;border-radius:7px;background:#3FB96B;display:flex;align-items:center;justify-content:center;flex:none}
+.ov-lay{display:flex;color:#D9C8FF}
+@media (max-width:400px){.ov-title h2{font-size:13px}.ov-title p{font-size:11.5px}.ov-pct{min-width:58px}.ov-pct b{font-size:19px}}

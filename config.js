@@ -16,3 +16,6 @@ export const ENGINEER_EMAILS = ["sigmasur7@gmail.com", "wissamabdnwry@gmail.com"
 
 // مفتاح الويب لإشعارات الدفع (عام، مو سر)
 export const VAPID_KEY = "BD_t1ji_IDIH3B3pEQ4nw-GEOiGK63tNaRyMB1DzPjXIeOSXlSMPqa5kWYo2akLTQpYhYa1yt5MaeGt65OrSYDg";
+
+// عنوان Worker لملفات الصور (R2). الوصول يتم بالتوكن والصلاحيات، والعنوان نفسه ليس سراً.
+export const WORKER_URL = "https://emperor-files.albaqir35.workers.dev";

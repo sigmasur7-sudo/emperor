@@ -315,7 +315,8 @@ function vFloor() {
 
 
 function thumbs(ids) { return ids && ids.length ? `<div class="thumbs">${ids.map(x => { const src = S.photos[x] || ''; const vid = src.startsWith('data:video'); return `<button data-a="lb" data-id="${esc(x)}" data-grp="${esc(ids.join(','))}" aria-label="عرض المرفق">${vid ? `<video data-ph="${esc(x)}" muted playsinline preload="metadata"${src ? ` src="${src}"` : ''}></video><span class="play">▶</span>` : `<img data-ph="${esc(x)}" alt="مرفق ملاحظة"${src ? ` src="${src}"` : ''}>`}</button>`; }).join('')}</div>` : ''; }
-const okImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+// الصورة إما Base64 قديمة في Firestore، أو رابط blob محلي لصورة جُلبت من R2 عبر Worker
+const okImg = s => typeof s === 'string' && (/^blob:/.test(s) || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s));
 const okVid = s => typeof s === 'string' && /^data:video\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/.test(s);
 const okMedia = s => okImg(s) || okVid(s);
 function fillMedia(el, d) {
@@ -381,7 +382,7 @@ function buildSnap(id, meta) {
 }
 async function loadPhotoMap(notes) {
   const map = {}, ids = [...new Set(notes.flatMap(n => n.photos || []))];
-  for (const x of ids) { try { const d = S.photos[x] || await D.getPhoto(x); if (okImg(d)) map[x] = d; } catch (e) {} }
+  for (const x of ids) { try { let d = S.photos[x] || await D.getPhoto(x); if (okImg(d) && d.startsWith('blob:')) d = await blobUrlToDataUrl(d); if (okImg(d)) map[x] = d; } catch (e) {} }
   return map;
 }
 function headerBlocks(snap, type) {
@@ -1492,25 +1493,46 @@ async function toDataUrl(file, max, q) {
   return c.toDataURL('image/jpeg', q);
 }
 async function readFileUrl(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); }
+// يحوّل رابط blob محلي إلى Base64 (يلزم لـ jsPDF)
+async function blobUrlToDataUrl(u) { const b = await (await fetch(u)).blob(); return readFileUrl(b); }
+// الصورة الأصلية تُرفع كما هي إن كانت JPEG/PNG/WebP وحجمها حتى 8 ميغابايت (الحد في Worker)
+const ORIG_TYPES = ['image/jpeg', 'image/png', 'image/webp'], ORIG_MAX = 8 * 1024 * 1024, DISP_MAX = 1024 * 1024;
+// يرسم الصورة على canvas بأبعاد أقصى محددة ويعيدها Blob (JPEG)
+async function toBlob(file, max, q) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error('encode'))), 'image/jpeg', q));
+}
+// معرّف طلب واحد لكل صورة، وتعيد استخدامه في إعادة المحاولة حتى لا تتكرر الصورة
+function newRequestId() { return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9]/g, ''); }
 sheet.addEventListener('change', async e => {
   const inp = e.target.closest('[data-up]'); if (!inp || !S.sheet) return;
   const files = [...inp.files]; inp.value = '';
   for (const f of files) {
     S.sheet.uploading++; drawPh();
     try {
-      let d;
       if (f.type.startsWith('video/')) {
+        // الفيديو يبقى في Firestore كما هو
         if (f.size > 600000) throw new Error('video-big');
-        d = await readFileUrl(f);
+        const d = await readFileUrl(f);
         if (!okVid(d)) throw new Error('video-type');
+        const id = await D.addPhoto(d, S.uid, String(S.v.apt || '').split('-')[0]); S.photos[id] = d; if (S.sheet) S.sheet.photos.push(id);
       } else {
-        d = await toDataUrl(f, 1280, 0.7); if (d.length > 900000) d = await toDataUrl(f, 900, 0.6);
-        if (d.length > 950000) throw new Error('big');
+        // الصورة: الأصل والنسخة المعروضة إلى R2 عبر Worker
+        const apt = String(S.v.apt || '').split('-');
+        const orig = ORIG_TYPES.includes(f.type) && f.size <= ORIG_MAX ? f : await toBlob(f, 1e6, 0.92);
+        if (orig.size > ORIG_MAX) throw new Error('orig-big');
+        let disp = await toBlob(f, 1280, 0.7); if (disp.size > 900000) disp = await toBlob(f, 900, 0.6);
+        if (disp.size > DISP_MAX) throw new Error('big');
+        const res = await D.uploadPhotoR2(orig, disp, { building: apt[0] || S.v.b || '', floor: Number(apt[1]) || 0, apt: Number(apt[2]) || 0, section: '', noteId: '', requestId: newRequestId() });
+        S.photos[res.id] = URL.createObjectURL(disp); if (S.sheet && !S.sheet.photos.includes(res.id)) S.sheet.photos.push(res.id);
       }
-      const id = await D.addPhoto(d, S.uid, String(S.v.apt || '').split('-')[0]); S.photos[id] = d; if (S.sheet) S.sheet.photos.push(id);
     } catch (err) {
       console.error(err);
-      toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : 'ما انحفظ الملف، جرب ثاني');
+      toast(err.message === 'video-big' ? 'الفيديو كبير (الحد 600 كيلوبايت). صوّر فيديو أقصر' : err.message === 'video-type' ? 'صيغة الفيديو غير مدعومة' : err.message === 'forbidden' ? 'ما عندك صلاحية رفع صور لهذا المبنى' : err.message === 'orig-big' ? 'الصورة كبيرة جداً (الحد 8 ميغابايت)' : 'ما انحفظ الملف، جرب ثاني');
     }
     if (S.sheet) { S.sheet.uploading--; drawPh(); }
   }
@@ -1602,6 +1624,43 @@ function confirmSheet(title, body, label, fn) {
 /* ---------- الكتابة ---------- */
 function saveApt(id, mut) { const cur = clone(S.apts[id]); cur.res = cur.res || {}; mut(cur); cur.id = id; cur.building = String(id).split('-')[0]; cur.at = now(); cur.by = S.uid; S.apts = { ...S.apts, [id]: cur }; render(); D.setApt(id, cur).catch(fail); }
 function saveSnag(s0) { const s = { ...s0, building: String(s0.apt || '').split('-')[0] }; S.snags = { ...S.snags, [s.id]: s }; render(); D.setSnag(s.id, s).catch(fail); }
+
+// ---- حذف الصور: إعادة المحاولة وقائمة انتظار محلية ----
+// الصور تُحذف مع الملاحظة، فإذا فشل حذفها تبقى معرّفاتها في قائمة الانتظار (معرّفات فقط، بدون أي محتوى) حتى تُعالج لاحقاً.
+const PENDING_PHOTO_KEY = 'emperor-pending-photo-deletes';
+let pendingPhotoBusy = false, pendingPhotoLast = 0;
+function loadPendingPhotos() { try { return JSON.parse(localStorage.getItem(PENDING_PHOTO_KEY) || '[]'); } catch (e) { return []; } }
+function savePendingPhotos(list) { try { localStorage.setItem(PENDING_PHOTO_KEY, JSON.stringify([...new Set(list)])); } catch (e) {} }
+// الأخطاء الدائمة (ما عندك صلاحية، أو الخدمة لا تقبل الطلب) لا تُعاد. الأخطاء المؤقتة (شبكة، 5xx) تُعاد ثلاث مرات.
+async function removePhotoWithRetry(pid, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return await D.deletePhoto(pid); }
+    catch (e) {
+      last = e;
+      if (/delete (401|403|405)$/.test(String(e && e.message))) throw e;
+      await new Promise(r => setTimeout(r, 700 * (i + 1)));
+    }
+  }
+  throw last;
+}
+// تعالج قائمة الانتظار مرة واحدة في الوقت، وتتجاوز الصور التي أصبحت مستخدمة (لا تُحذف) أو حُذفت سابقاً
+async function processPendingPhotos(force) {
+  if (pendingPhotoBusy || S.role !== 'eng') return;
+  if (!force && Date.now() - pendingPhotoLast < 60000) return;
+  let list = loadPendingPhotos();
+  if (!list.length) return;
+  pendingPhotoBusy = true; pendingPhotoLast = Date.now();
+  try {
+    for (const pid of [...list]) {
+      try {
+        const r = await removePhotoWithRetry(pid);
+        if (r === 'deleted' || r === 'gone' || r === 'in_use') { list = list.filter(x => x !== pid); savePendingPhotos(list); }
+        if (r === 'deleted' || r === 'gone') delete S.photos[pid];
+      } catch (e) { /* يبقى في القائمة للمحاولة لاحقاً */ }
+    }
+  } finally { pendingPhotoBusy = false; }
+}
 function setRes(cur, it, v) { cur.res = cur.res || {}; cur.resAt = cur.resAt || {}; if (v) { cur.res[it] = v; cur.resAt[it] = now(); } else { delete cur.res[it]; delete cur.resAt[it]; } cur.approved = false; }
 function closeItemSnags(apt, it) { for (const s of snagsOf(apt).filter(x => x.it === it && x.status !== 'closed')) saveSnag({ ...s, status: 'closed', closedAt: now(), closedBy: S.uid, closedByName: myName() }); }
 
@@ -1820,16 +1879,32 @@ const A = {
   unapprove: () => { const id = S.v.apt; confirmSheet('إلغاء الاعتماد', 'الشقة ترجع غير معتمدة. الإلغاء يتسجل في سجل التعديلات باسمك والوقت.', 'إلغاء الاعتماد', () => { const a = S.apts[id] || {}; D.addAudit({ type: 'unapprove', apt: id, ref: a.approvalRef || '', by: S.uid, byName: (S.me && S.me.name) || '', email: S.email, at: now() }).catch(fail); saveApt(id, c => { c.approved = false; c.unapprovedAt = now(); c.unapprovedBy = S.uid; }); }); },
   sfix: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'fixed', fixedAt: now(), fixedBy: S.uid, fixedByName: myName() }); },
   sopen: d => { const s = S.snags[d.id]; if (s) saveSnag({ ...s, status: 'open' }); },
-  sdel: d => { const s = S.snags[d.id]; if (!s) return; confirmSheet('حذف الملاحظة', 'الملاحظة تنحذف نهائياً. الحذف يتسجل في سجل التعديلات باسمك والوقت.', 'حذف نهائي', () => {
-    const apt = s.apt, it = s.it;
-    D.addAudit({ type: 'delete_snag', snag: s.id, apt, it, text: s.text || '', status: s.status || '', by: S.uid, byName: myName(), email: S.email, at: now() }).catch(fail);
+  sdel: d => { const s = S.snags[d.id]; if (!s) return; confirmSheet('حذف الملاحظة', 'الملاحظة تُحذف نهائياً ولا يمكن استعادتها. الصور التي لا تُستخدم في أي مكان آخر تُحذف أيضاً، والصور المشتركة تبقى. السجل يحفظ المعلومات التشغيلية فقط دون نص الملاحظة.', 'حذف نهائي', async () => {
+    const apt = s.apt, it = s.it, photos = [...(s.photos || [])];
     const rest = { ...S.snags }; delete rest[s.id]; S.snags = rest;
-    D.deleteSnag(s.id).catch(fail);
+    try { await D.deleteSnag(s.id); } catch (e) { fail(e); return; }
+    // بعد نجاح حذف الملاحظة فقط: تُعاد حالة البند إن لم تبقَ ملاحظة مفتوحة عليه
     const still = snagsOf(apt).some(x => x.it === it && x.status !== 'closed');
     const cur = (S.apts[apt] || {}).res || {};
     if (!still && cur[it] === 'fail') saveApt(apt, c => setRes(c, it, null));
     S.v.np = null; S.v.pd = null; if (S.v.n === 'pdet') S.v.n = 'prio';
-    render(); toast('انحذفت الملاحظة');
+    // الصور: يحذفها الخادم فقط إذا لم تعد مستخدمة في أي ملاحظة أو إرسال آخر
+    let removed = 0, kept = 0;
+    const failedIds = [];
+    for (const pid of photos) {
+      try {
+        const r = await removePhotoWithRetry(pid);
+        if (r === 'deleted') removed++;
+        if (r === 'in_use') kept++;
+        if (r === 'deleted' || r === 'gone') delete S.photos[pid];
+      } catch (e) { failedIds.push(pid); }
+    }
+    // الصور الفاشلة تبقى في قائمة الانتظار لتُعاد محاولة حذفها لاحقاً
+    if (failedIds.length) savePendingPhotos([...loadPendingPhotos(), ...failedIds]);
+    const failed = failedIds.length;
+    D.addAudit({ type: 'delete_snag', snag: s.id, apt, it, by: S.uid, byName: myName(), at: now(), photosDeleted: removed }).catch(fail);
+    render();
+    toast('انحذفت الملاحظة' + (removed ? ` وحُذفت ${removed} صورة` : '') + (kept ? `، وبقيت ${kept} صورة مشتركة` : '') + (failed ? `، وفشل حذف ${failed} صورة` : ''));
   }); },
   sclose: d => {
     const s = S.snags[d.id]; if (!s) return;
@@ -1919,7 +1994,7 @@ function startData() {
   const sc = S.role === 'fore' ? ['building', 'in', myBuildings().length ? myBuildings() : ['__none__']] : null;
   S.unsubs.push(D.watchChecklist(cfg => { applyChecklist(cfg); render(); }, () => { applyChecklist(null); render(); }));
   S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; S.aptsReady = true; mark(c); render(); tryOpenTarget(); }, err, sc));
-  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; S.snagsReady = true; mark(c); render(); checkReminders(); tryOpenTarget(); }, err, sc));
+  S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; S.snagsReady = true; mark(c); render(); checkReminders(); tryOpenTarget(); processPendingPhotos(); }, err, sc));
   if (S.role === 'eng') {
     S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err));
     S.unsubs.push(D.watchViews(m => { S.views = m; render(); }, err)); S.unsubs.push(D.watchInvites(m => { S.invites = m; render(); }, err));

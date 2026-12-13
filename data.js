@@ -2,7 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY } from './config.js';
+import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY, WORKER_URL } from './config.js';
 
 export const configured = !!(firebaseConfig.apiKey && firebaseConfig.projectId && ENGINEER_EMAILS.length);
 let app, auth, db;
@@ -88,18 +88,68 @@ export const saveTemplate = (expectedVer, data) => runTransaction(db, async (tx)
 // صلاحيات المستخدم: البنايات والصلاحيات والحالة والفترة
 export const setScope = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 
-// الصور تنحفظ مضغوطة داخل Firestore (ما تحتاج خطة Blaze)
+// الفيديو يبقى في Firestore كما هو (لا تغيير في طريقة تخزينه)
 export async function addPhoto(dataUrl, uid, building) {
   const r = await addDoc(collection(db, 'photos'), { data: dataUrl, by: uid, building: building || '', at: Date.now() });
   return r.id;
 }
+
+// ===== صور R2 عبر Worker =====
+// التوكن الحالي لمستخدم Firebase (يُجدَّد تلقائياً من Firebase)
+async function idToken() {
+  const u = auth && auth.currentUser;
+  if (!u) throw new Error('no-auth');
+  return u.getIdToken();
+}
+// يرفع الأصل (orig) والنسخة المعروضة (display) مرة واحدة. requestId يضمن أن إعادة المحاولة لا تكرر الصورة.
+// الأخطاء: forbidden = ما عنده صلاحية هذا المبنى أو الرفع، والباقي يُعاد محاولته.
+export async function uploadPhotoR2(origBlob, dispBlob, meta) {
+  const fd = new FormData();
+  fd.append('meta', JSON.stringify(meta));
+  fd.append('orig', origBlob, 'orig');
+  fd.append('display', dispBlob, 'display');
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(WORKER_URL + '/api/photos', { method: 'POST', headers: { Authorization: 'Bearer ' + await idToken() }, body: fd });
+      if (r.status === 201 || r.status === 200) return r.json();
+      if (r.status === 403) throw Object.assign(new Error('forbidden'), { final: true });
+      if (r.status >= 400 && r.status < 500) throw Object.assign(new Error('upload-' + r.status), { final: true });
+      lastErr = new Error('upload-' + r.status);
+    } catch (e) {
+      if (e.final) throw e;
+      lastErr = e;
+    }
+    await new Promise(res => setTimeout(res, 800 * (i + 1)));
+  }
+  throw lastErr;
+}
+// يجلب صورة R2 بالتوكن ويعيدها كرابط blob محلي (الرابط العام غير متاح)
+export async function getPhotoR2(id, variant = 'display') {
+  const r = await fetch(`${WORKER_URL}/api/photos/${encodeURIComponent(id)}?v=${variant}`, { headers: { Authorization: 'Bearer ' + await idToken() } });
+  if (!r.ok) throw new Error('photo-' + r.status);
+  return URL.createObjectURL(await r.blob());
+}
+// الصور القديمة (Base64 داخل Firestore) تُعاد كما هي دون تغيير.
+// الصور الجديدة (kind = r2) تُجلب من Worker.
 export async function getPhoto(id) {
   const s = await getDoc(doc(db, 'photos', id));
-  return s.exists() ? s.data().data : null;
+  if (!s.exists()) return null;
+  const d = s.data();
+  if (d.kind === 'r2') return getPhotoR2(id, 'display');
+  return d.data;
 }
 export const addAudit = entry => addDoc(collection(db, 'audit'), entry);
 // حذف ملاحظة: المهندس بس (القواعد تمنع غيره)
 export const deleteSnag = id => deleteDoc(doc(db, 'snags', id));
+// حذف صورة عبر Worker (المهندس فقط). النتيجة: deleted | gone (غير موجودة) | in_use (مستخدمة في مكان آخر، لم تُحذف)
+export async function deletePhoto(id) {
+  const r = await fetch(`${WORKER_URL}/api/photos/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + await idToken() } });
+  if (r.status === 200) return 'deleted';
+  if (r.status === 404) return 'gone';
+  if (r.status === 409) return 'in_use';
+  throw new Error('delete ' + r.status);
+}
 
 // ===== الزوار (Viewer) =====
 // دعوات الزوار: المفتاح الإيميل بأحرف صغيرة

@@ -4,7 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
-    function isEng() { return signed() && request.auth.token.email in ['sigmasur7@gmail.com', 'wissamabdnwry@gmail.com']; }
+    function isEng() { return signed() && request.auth.token.email_verified == true && request.auth.token.email in ['sigmasur7@gmail.com', 'wissamabdnwry@gmail.com']; }
     function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function isFore() { return signed() && exists(userDoc()) && get(userDoc()).data.role == 'fore'; }
     // الفورمن مفعّل وضمن فترة صلاحيته
@@ -22,7 +22,7 @@ service cloud.firestore {
     }
     // دعوة فعّالة لإيميل المستخدم الحالي (تُستخدم عند التسجيل لأول مرة)
     function hasInvite() {
-      return signed() && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
+      return signed() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/invites/$(request.auth.token.email.lower()))
         && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.get('active', true) == true
         && get(/databases/$(database)/documents/invites/$(request.auth.token.email.lower())).data.role == 'viewer';
     }
@@ -73,7 +73,7 @@ service cloud.firestore {
     }
     // دعوات الزوار: المهندس يدير، والإيميل صاحب الدعوة يقرأ دعوته فقط
     match /invites/{email} {
-      allow read: if isEng() || (signed() && request.auth.token.email.lower() == email);
+      allow read: if isEng() || (signed() && request.auth.token.email_verified == true && request.auth.token.email.lower() == email);
       allow write: if isEng();
     }
     // سجل مشاهدة الزوار: الزائر يسجل مشاهدته هو فقط (أول مرة ينشئ، بعدها يرفع العداد ويحدّث آخر وقت)

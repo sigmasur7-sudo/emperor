@@ -31,3 +31,49 @@ export function profileToCreate({ uid, email, emailVerified, invite, pendingName
   }
   return { id: uid, name, email: em, role: 'pending', at: now };
 }
+
+// نص شاشة التحقق حسب نتيجة آخر إرسال. "idle" تعني أن الصفحة أُعيد تحميلها ولا نعرف هل أُرسلت رسالة قبل ذلك.
+export function verifySendMessage(send, email) {
+  const who = email || '';
+  const st = send && send.state;
+  if (st === 'sending') return 'جاري إرسال رسالة التحقق إلى ' + who;
+  if (st === 'sent') return 'أرسلنا رسالة تحقق إلى ' + who + '. افتح الرابط في الرسالة ثم اضغط "تحققت من بريدي".';
+  if (st === 'failed') return sendFailureMessage(send.code);
+  return 'افتح رابط التحقق الذي وصلك على ' + who + '. إذا ما وصلتك رسالة، اضغط "أعد إرسال الرسالة".';
+}
+
+// رسالة فشل الإرسال. لا نخمّن السبب، ونعرض رمز Firebase كما هو عند الحالات غير المعروفة.
+export function sendFailureMessage(code) {
+  if (code === 'auth/too-many-requests') return 'طلبت رسائل تحقق كثيرة في وقت قصير. انتظر شوي ثم اضغط "أعد إرسال الرسالة".';
+  if (code === 'auth/network-request-failed') return 'ما قدرنا نرسل الرسالة بسبب الاتصال بالإنترنت. تأكد من الاتصال ثم اضغط "أعد إرسال الرسالة".';
+  if (code === 'no-user') return 'ما في حساب مفتوح. سجّل الدخول مرة ثانية.';
+  return 'ما انرسلت رسالة التحقق. اضغط "أعد إرسال الرسالة". (رمز الخطأ: ' + (code || 'غير معروف') + ')';
+}
+
+// رسالة فشل فحص الحالة (قبل معرفة هل الحساب موثّق أم لا)
+export function checkFailureMessage(code) {
+  if (code === 'auth/network-request-failed') return 'ما قدرنا نفحص حالة التحقق بسبب الاتصال بالإنترنت. تأكد من الاتصال ثم حاول مرة ثانية.';
+  if (code === 'auth/user-token-expired') return 'انتهت جلسة الدخول. سجّل الدخول مرة ثانية.';
+  return 'تعذّر فحص حالة التحقق. حاول مرة ثانية. (رمز الخطأ: ' + (code || 'غير معروف') + ')';
+}
+
+// الحالة الطبيعية بعد الفحص: البريد لم يُوثَّق بعد، والتطبيق لا يعرف هل الرابط منتهٍ أو مستخدم
+export const verifyPendingMessage = 'البريد ما زال غير موثّق. افتح الرابط في رسالة التحقق ثم اضغط "تحققت من بريدي". إذا لم يعمل الرابط، اضغط "أعد إرسال الرسالة" للحصول على رابط جديد.';
+
+// يعيد دالة: كل استدعاء يسجّل رقماً جديداً، والدالة المرجعة ترجع true فقط للاستدعاء الأحدث.
+// يمنع تطبيق نتيجة تحميل قديم فوق نتيجة أحدث (مثلاً لما يضغط المستخدم تحقق ويفتح التطبيق بنفس الوقت).
+export function latestGuard() {
+  let n = 0;
+  return () => { const id = ++n; return () => id === n; };
+}
+
+// يمنع تكرار نفس العملية أثناء تنفيذها: الاستدعاءات المتزامنة بنفس المفتاح تأخذ نفس الوعد
+export function singleFlight() {
+  const inflight = new Map();
+  return (key, fn) => {
+    if (inflight.has(key)) return inflight.get(key);
+    const p = Promise.resolve().then(fn).finally(() => { inflight.delete(key); });
+    inflight.set(key, p);
+    return p;
+  };
+}

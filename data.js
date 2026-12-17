@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { profileToCreate } from './auth-gate.mjs';
+import { profileToCreate, singleFlight } from './auth-gate.mjs';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY, WORKER_URL } from './config.js';
 
@@ -24,18 +24,34 @@ export function watchAuth(cb) { return onAuthStateChanged(auth, cb); }
 export const login = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
 export const currentUser = () => (auth ? auth.currentUser : null);
 
+// حالة آخر محاولة إرسال لرسالة التحقق: idle | sending | sent | failed (ومعها رمز الخطأ عند الفشل)
+let verifySend = { state: 'idle', code: null };
+export const verifySendState = () => verifySend;
+async function sendVerifyEmail(user) {
+  if (!user) { verifySend = { state: 'failed', code: 'no-user' }; return verifySend; }
+  verifySend = { state: 'sending', code: null };
+  try {
+    await sendEmailVerification(user);
+    verifySend = { state: 'sent', code: null };
+  } catch (e) {
+    verifySend = { state: 'failed', code: (e && e.code) || 'unknown' };
+  }
+  return verifySend;
+}
+
 // التسجيل: ينشئ الحساب ويرسل رسالة التحقق فقط. ما نكتب ملف المستخدم إلا بعد التحقق (ensureProfile).
 // الاسم يُحفظ محلياً بالإيميل حتى يُستخدم بعد التحقق، لأن الصفحة قد تتحدث بين الخطوتين.
 export const register = async (name, email, pw) => {
   const em = email.trim().toLowerCase();
   try { localStorage.setItem('emp_pname_' + em, name.trim()); } catch (e) { /* بدون تخزين */ }
+  verifySend = { state: 'sending', code: null };
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
-  try { await sendEmailVerification(cred.user); } catch (e) { /* الواجهة تعرض زر إعادة الإرسال */ }
+  await sendVerifyEmail(cred.user);
   return cred;
 };
 export const logout = () => signOut(auth);
 export const resetPw = (email) => sendPasswordResetEmail(auth, email.trim());
-export const resendVerification = () => sendEmailVerification(auth.currentUser);
+export const resendVerification = () => sendVerifyEmail(auth.currentUser);
 
 // نجدد حالة التوثيق من السيرفر ونحدّث الـ ID Token، لأن قواعد Firestore تقرأ email_verified من التوكن.
 // يرجّع true إذا صار الحساب موثّقاً.
@@ -54,20 +70,26 @@ export async function ensureVerifiedClaim(user) {
   if (r.claims.email_verified !== true) await user.getIdToken(true);
 }
 
-// ملف المستخدم: ما يُنشأ إلا إذا الحساب موثّق. الحساب القديم الموجود يُرجَع كما هو.
-export async function ensureProfile(user) {
+// ملف المستخدم: ما يُنشأ إلا إذا الحساب موثّق، والحساب القديم الموجود يُرجَع كما هو.
+// الاستدعاءات المتزامنة لنفس الحساب تأخذ نفس العملية (لا تكتب الملف مرتين).
+const profileFlight = singleFlight();
+export function ensureProfile(user) {
+  return profileFlight(user.uid, () => ensureProfileOnce(user));
+}
+// إذا فشلت أي قراءة نرمي الخطأ ولا نكتب شيئاً، لأن كتابة ملف جديد بدل الموجود تغيّر الدور بالخطأ.
+async function ensureProfileOnce(user) {
   const ref = doc(db, 'users', user.uid);
-  const s = await getDoc(ref).catch(() => null);
-  if (s && s.exists()) return s.data();
+  const s = await getDoc(ref);
+  if (s.exists()) return s.data();
   if (user.emailVerified !== true) return null;
   const email = (user.email || '').toLowerCase();
   // دعوة الزائر بالإيميل: إذا المهندس دعا هذا الإيميل وكانت الدعوة فعّالة، يصير زائر تلقائياً
   let inv = null;
-  if (email) { try { const is = await getDoc(doc(db, 'invites', email)); if (is.exists()) inv = is.data(); } catch (e) { /* بدون إنترنت */ } }
+  if (email) { const is = await getDoc(doc(db, 'invites', email)); if (is.exists()) inv = is.data(); }
   let pendingName = '';
   try { pendingName = localStorage.getItem('emp_pname_' + email) || ''; } catch (e) { /* بدون تخزين */ }
   const p = profileToCreate({ uid: user.uid, email, emailVerified: true, invite: inv, pendingName, now: Date.now() });
-  try { await setDoc(ref, p); } catch (e) { /* ممكن ما في إنترنت */ }
+  await setDoc(ref, p);
   return p;
 }
 export function watchProfile(uid, cb) { return onSnapshot(doc(db, 'users', uid), (s) => cb(s.exists() ? s.data() : null), () => cb(null)); }

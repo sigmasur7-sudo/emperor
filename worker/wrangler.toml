@@ -1,0 +1,20 @@
+name = "emperor-files"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# R2 binding: no S3 keys are used or stored anywhere. Bucket is private (no public domain).
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "emperor-files-private"
+
+[vars]
+PROJECT_ID = "emperor-72de6"
+# قائمة المهندسين: لازم تطابق ENGINEER_EMAILS في config.js وإيميلات firestore.rules (بأحرف صغيرة)
+ENGINEER_EMAILS = "sigmasur7@gmail.com,wissamabdnwry@gmail.com"
+# Public Firebase web API key (already shipped in the app config; not a secret).
+WEB_API_KEY = "AIzaSyCWO_I-7fUpypKWahxWwbTfZGlvMPbgHUY"
+# Only these origins may call the API from a browser or the Android WebView.
+ALLOWED_ORIGINS = "https://localhost,https://sigmasur7-sudo.github.io"
+
+# Secrets (set with `wrangler secret put`, never committed):
+#   FIREBASE_SA  = full JSON of the Firebase service account

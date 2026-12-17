@@ -1,0 +1,9 @@
+# secrets and per-run data: never commit
+.dev.vars
+service-account*.json
+pilot-items.json
+pilot-migrate-report.json
+pilot-report.md
+node_modules/
+.wrangler/
+pilot-readonly-report.md

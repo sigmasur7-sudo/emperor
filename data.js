@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { ensureInTransaction, sendTracker, singleFlight } from './auth-gate.mjs';
+import { ensureInTransaction, profileListener, sendTracker, singleFlight } from './auth-gate.mjs';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY, WORKER_URL } from './config.js';
 
@@ -115,10 +115,7 @@ async function ensureProfileOnce(user) {
 // الاستماع للملف: غياب الملف في الكاش وحده لا يعني أنه غير موجود (قد يكون الاتصال مقطوعاً)، فنتجاهله.
 // وأي خطأ في الاستماع يُبلَّغ إلى onError، ولا يُعامل كأن الملف غير موجود.
 export function watchProfile(uid, cb, onError) {
-  return onSnapshot(doc(db, 'users', uid), (s) => {
-    if (!s.exists() && s.metadata.fromCache) return;
-    cb(s.exists() ? s.data() : null);
-  }, (err) => { if (onError) onError(err); });
+  return profileListener({ subscribe: onSnapshot, ref: doc(db, 'users', uid), cb, onError });
 }
 
 function toMap(snap) { const o = {}; snap.forEach((d) => { o[d.id] = d.data(); }); return o; }

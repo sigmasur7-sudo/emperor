@@ -120,3 +120,15 @@ export function profileErrorAction(role) {
   if (role === null || role === undefined || role === 'loadError') return 'loadError';
   return 'keep';
 }
+
+// مستمع الملف الشخصي. "subscribe" تُحقن (onSnapshot في التطبيق، ودالة وهمية في الاختبار).
+// - لقطة غياب من الكاش فقط: تُتجاهل (قد يكون الاتصال مقطوعاً)
+// - خطأ الاستماع: يُبلَّغ إلى onError فقط، ولا يُعامل كأن الملف غير موجود
+export function profileListener({ subscribe, ref, cb, onError }) {
+  return subscribe(ref, (s) => {
+    if (!s.exists() && s.metadata.fromCache) return;
+    cb(s.exists() ? s.data() : null);
+  }, (err) => {
+    if (onError) onError(err);
+  });
+}

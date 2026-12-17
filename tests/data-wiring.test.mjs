@@ -44,13 +44,21 @@ test('existing profile is read with cache-capable getDoc before any transaction 
   assert.match(seg, /if \(pre\.exists\(\)\) return pre\.data\(\);/);
 });
 
+const gate = read('auth-gate.mjs');
+
+test('profile listener lives in the pure module and data.js uses it', () => {
+  assert.match(data, /profileListener\(\{ subscribe: onSnapshot,/);
+  assert.match(gate, /export function profileListener\(/);
+});
+
 test('profile listener: a cache-only "missing" snapshot is ignored', () => {
-  assert.match(data, /if \(!s\.exists\(\) && s\.metadata\.fromCache\) return;/);
+  assert.match(gate, /if \(!s\.exists\(\) && s\.metadata\.fromCache\) return;/);
 });
 
 test('profile listener: an error is reported, never turned into "missing"', () => {
   assert.ok(!/\(\) => cb\(null\)/.test(data));
-  assert.match(data, /\(err\) => \{ if \(onError\) onError\(err\); \}/);
+  assert.ok(!/\(\) => cb\(null\)/.test(gate));
+  assert.match(gate, /if \(onError\) onError\(err\);/);
 });
 
 test('app: listener error uses the policy and does not change the role to pending', () => {

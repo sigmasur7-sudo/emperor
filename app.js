@@ -1,5 +1,5 @@
 import * as D from './data.js';
-import { accessFor, verifySendMessage, checkFailureMessage, verifyPendingMessage, latestGuard } from './auth-gate.mjs';
+import { accessFor, verifySendMessage, checkFailureMessage, verifyPendingMessage, latestGuard, profileErrorAction } from './auth-gate.mjs';
 
 /* ---------- المواصفات ---------- */
 const B = ['C2', 'C4', 'C6'], FL = 16, AP = 4; // الطوابق من 0 إلى 15، كل طابق 4 شقق
@@ -2088,7 +2088,12 @@ else {
       S.role = 'loadError'; render(); return;
     }
     applyAccess(user, null);
-    profUnsub = D.watchProfile(user.uid, p => { if (current()) applyAccess(D.currentUser() || user, p); });
+    profUnsub = D.watchProfile(user.uid, p => { if (current()) applyAccess(D.currentUser() || user, p); }, () => {
+      // خطأ الاستماع لا يغيّر الدور أبداً. إذا لم يُعرف الدور بعد نعرض إعادة المحاولة، وإلا نُبقي الدور المعروف
+      if (!current()) return;
+      if (profileErrorAction(S.role) === 'loadError') { S.role = 'loadError'; render(); return; }
+      toast('تعذّر تحديث بيانات حسابك الآن. الصلاحيات الحالية باقية، حاول لاحقاً.');
+    });
   }
   reloadAccount = handleUser;
   D.watchAuth(handleUser);

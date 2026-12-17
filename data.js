@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase Authentication + Cloud Firestore (مع تخزين محلي للعمل بدون إنترنت)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { profileToCreate, singleFlight } from './auth-gate.mjs';
+import { ensureInTransaction, sendTracker, singleFlight } from './auth-gate.mjs';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, getDoc, query, where, increment, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, ENGINEER_EMAILS, VAPID_KEY, WORKER_URL } from './config.js';
 
@@ -24,19 +24,20 @@ export function watchAuth(cb) { return onAuthStateChanged(auth, cb); }
 export const login = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
 export const currentUser = () => (auth ? auth.currentUser : null);
 
-// حالة آخر محاولة إرسال لرسالة التحقق: idle | sending | sent | failed (ومعها رمز الخطأ عند الفشل)
-let verifySend = { state: 'idle', code: null };
-export const verifySendState = () => verifySend;
+// حالة آخر محاولة إرسال لرسالة التحقق، مرتبطة بحساب معيّن (idle | sending | sent | failed)
+const verify = sendTracker();
+// الحالة تُرجع فقط إذا كانت تخص الحساب المفتوح حالياً
+export const verifySendState = () => verify.get(auth && auth.currentUser ? auth.currentUser.uid : null);
 async function sendVerifyEmail(user) {
-  if (!user) { verifySend = { state: 'failed', code: 'no-user' }; return verifySend; }
-  verifySend = { state: 'sending', code: null };
+  if (!user) { verify.start(null); verify.failed('no-user'); return verifySendState(); }
+  verify.start(user.uid);
   try {
     await sendEmailVerification(user);
-    verifySend = { state: 'sent', code: null };
+    verify.sent();
   } catch (e) {
-    verifySend = { state: 'failed', code: (e && e.code) || 'unknown' };
+    verify.failed((e && e.code) || 'unknown');
   }
-  return verifySend;
+  return verifySendState();
 }
 
 // التسجيل: ينشئ الحساب ويرسل رسالة التحقق فقط. ما نكتب ملف المستخدم إلا بعد التحقق (ensureProfile).
@@ -44,8 +45,15 @@ async function sendVerifyEmail(user) {
 export const register = async (name, email, pw) => {
   const em = email.trim().toLowerCase();
   try { localStorage.setItem('emp_pname_' + em, name.trim()); } catch (e) { /* بدون تخزين */ }
-  verifySend = { state: 'sending', code: null };
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  verify.start(null);
+  let cred;
+  try {
+    cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  } catch (e) {
+    // فشل إنشاء الحساب: ما أُرسلت رسالة، فنرجّع الحالة لـ idle حتى لا تظهر رسالة إرسال وهمية لاحقاً
+    verify.reset();
+    throw e;
+  }
   await sendVerifyEmail(cred.user);
   return cred;
 };
@@ -76,23 +84,42 @@ const profileFlight = singleFlight();
 export function ensureProfile(user) {
   return profileFlight(user.uid, () => ensureProfileOnce(user));
 }
-// إذا فشلت أي قراءة نرمي الخطأ ولا نكتب شيئاً، لأن كتابة ملف جديد بدل الموجود تغيّر الدور بالخطأ.
+// الكتابة تتم داخل معاملة: القراءة داخلها هي المرجع، فلا يُكتب فوق ملف موجود (مثلاً دور فعّله المهندس من جهاز آخر).
+// إذا فشلت القراءة أو المعاملة نرمي الخطأ ولا نكتب شيئاً، فيعرض التطبيق شاشة إعادة المحاولة.
 async function ensureProfileOnce(user) {
   const ref = doc(db, 'users', user.uid);
-  const s = await getDoc(ref);
-  if (s.exists()) return s.data();
+  // قراءة أولى تستفيد من التخزين المحلي (التطبيق يعمل بدون إنترنت)، ولا تكتب شيئاً
+  const pre = await getDoc(ref);
+  if (pre.exists()) return pre.data();
   if (user.emailVerified !== true) return null;
   const email = (user.email || '').toLowerCase();
-  // دعوة الزائر بالإيميل: إذا المهندس دعا هذا الإيميل وكانت الدعوة فعّالة، يصير زائر تلقائياً
-  let inv = null;
-  if (email) { const is = await getDoc(doc(db, 'invites', email)); if (is.exists()) inv = is.data(); }
   let pendingName = '';
   try { pendingName = localStorage.getItem('emp_pname_' + email) || ''; } catch (e) { /* بدون تخزين */ }
-  const p = profileToCreate({ uid: user.uid, email, emailVerified: true, invite: inv, pendingName, now: Date.now() });
-  await setDoc(ref, p);
-  return p;
+  // إنشاء الملف فقط داخل المعاملة، والمعاملة تعيد القراءة من السيرفر قبل أي كتابة
+  const r = await runTransaction(db, (tx) => ensureInTransaction({
+    read: async () => {
+      const s = await tx.get(ref);
+      return { exists: s.exists(), data: s.exists() ? s.data() : null };
+    },
+    // دعوة الزائر بالإيميل: إذا المهندس دعا هذا الإيميل وكانت الدعوة فعّالة، يصير زائر تلقائياً
+    readInvite: async () => {
+      if (!email) return null;
+      const s = await tx.get(doc(db, 'invites', email));
+      return s.exists() ? s.data() : null;
+    },
+    write: (p) => tx.set(ref, p),
+    uid: user.uid, email, emailVerified: user.emailVerified === true, pendingName, now: Date.now(),
+  }));
+  return r.profile;
 }
-export function watchProfile(uid, cb) { return onSnapshot(doc(db, 'users', uid), (s) => cb(s.exists() ? s.data() : null), () => cb(null)); }
+// الاستماع للملف: غياب الملف في الكاش وحده لا يعني أنه غير موجود (قد يكون الاتصال مقطوعاً)، فنتجاهله.
+// وأي خطأ في الاستماع يُبلَّغ إلى onError، ولا يُعامل كأن الملف غير موجود.
+export function watchProfile(uid, cb, onError) {
+  return onSnapshot(doc(db, 'users', uid), (s) => {
+    if (!s.exists() && s.metadata.fromCache) return;
+    cb(s.exists() ? s.data() : null);
+  }, (err) => { if (onError) onError(err); });
+}
 
 function toMap(snap) { const o = {}; snap.forEach((d) => { o[d.id] = d.data(); }); return o; }
 export function watchCol(name, cb, err, filter) {

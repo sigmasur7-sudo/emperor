@@ -77,3 +77,46 @@ export function singleFlight() {
     return p;
   };
 }
+
+// حالة آخر إرسال لرسالة التحقق، مرتبطة بـ uid الحساب الذي أُرسلت له.
+// إذا الحالة تخص حساباً آخر (مثلاً بعد تسجيل فاشل ثم دخول بحساب ثانٍ) ترجع "idle"، فلا تظهر رسالة إرسال وهمية.
+export function sendTracker() {
+  let s = { state: 'idle', code: null, uid: null };
+  return {
+    get(uid) {
+      if (!uid || s.uid !== uid) return { state: 'idle', code: null };
+      return { state: s.state, code: s.code };
+    },
+    start(uid) { s = { state: 'sending', code: null, uid: uid || null }; },
+    sent() { s = { ...s, state: 'sent', code: null }; },
+    failed(code) { s = { ...s, state: 'failed', code: code || 'unknown' }; },
+    reset() { s = { state: 'idle', code: null, uid: null }; },
+  };
+}
+
+// قرار كتابة الملف الشخصي: الملف الموجود يبقى كما هو دائماً، وغير الموثّق لا يُنشأ له ملف
+export function profileDecision({ exists, emailVerified }) {
+  if (exists) return 'existing';
+  if (emailVerified !== true) return 'wait';
+  return 'create';
+}
+
+// منطق إنشاء الملف داخل معاملة (transaction). القراءة داخل المعاملة هي المرجع، فلا تُكتب فوق ملف
+// موجود، حتى لو كان الجهاز قد رأى الملف غائباً قبل لحظات (مثلاً لو فعّل المهندس الحساب من جهاز آخر).
+export async function ensureInTransaction({ read, readInvite, write, uid, email, emailVerified, pendingName, now }) {
+  const cur = await read();
+  const d = profileDecision({ exists: cur.exists, emailVerified });
+  if (d === 'existing') return { action: 'existing', profile: cur.data };
+  if (d === 'wait') return { action: 'wait', profile: null };
+  const inv = await readInvite();
+  const p = profileToCreate({ uid, email, emailVerified: true, invite: inv, pendingName, now });
+  write(p);
+  return { action: 'created', profile: p };
+}
+
+// سياسة خطأ الاستماع للملف الشخصي: إذا لم يُعرف الدور بعد نعرض شاشة إعادة المحاولة،
+// وإذا كان الدور معروفاً نُبقيه كما هو (لا نحوّل الحساب إلى pending بسبب خطأ شبكة).
+export function profileErrorAction(role) {
+  if (role === null || role === undefined || role === 'loadError') return 'loadError';
+  return 'keep';
+}

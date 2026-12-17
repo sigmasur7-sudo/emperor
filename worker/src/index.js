@@ -29,7 +29,18 @@ async function at(stage, fn) {
 // السجل يحتوي اسم المرحلة واسم نوع الخطأ ورمز الحالة إن وُجد فقط. لا يحتوي رسالة الخطأ الكاملة.
 function logFail(stage, e) {
   const m = /^(oauth|firestore \w+) (\d{3})$/.exec(String((e && e.message) || ''));
-  console.log(JSON.stringify({ ev: 'upload_fail', stage, err: (e && e.name) || 'Error', status: m ? Number(m[2]) : null }));
+  const status = m ? Number(m[2]) : null;
+  console.log(JSON.stringify({ ev: 'upload_fail', stage, err: (e && e.name) || 'Error', status, kind: kindOf(stage, status) }));
+}
+// نوع الفشل للتشخيص فقط: إعداد السر، أو رفض المصادقة، أو صلاحية، أو غياب، أو خادم، أو شبكة
+function kindOf(stage, status) {
+  if (stage === 'secret_parse' || stage === 'auth_key_import' || stage === 'auth_key_sign') return 'config_secret';
+  if (stage === 'auth_exchange') return status === 400 || status === 401 ? 'auth_rejected' : 'auth_network_or_server';
+  if (status === 401 || status === 403) return 'permission';
+  if (status === 404) return 'not_found';
+  if (status !== null && status >= 500) return 'server';
+  if (status === null) return 'network_or_unknown';
+  return 'other';
 }
 
 /* ---------- encoding helpers ---------- */
@@ -85,20 +96,27 @@ async function getAccessToken(env) {
   } catch (e) {
     // اسم نوع الخطأ فقط؛ لا رسالة الخطأ ولا موقعه ولا أي جزء من السر
     console.log(JSON.stringify({ ev: 'secret_parse_fail', err: (e && e.name) || 'Error' }));
-    throw new Error('service_account_unavailable');
+    throw new StageError('secret_parse', e);
   }
   const unsigned = b64urlJson({ alg: 'RS256', typ: 'JWT' }) + '.' + b64urlJson({
     iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
   });
-  const key = await crypto.subtle.importKey('pkcs8', pemToDer(sa.private_key),
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(unsigned));
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + b64url(sig) }),
-  });
-  if (!r.ok) throw new Error('oauth ' + r.status);
+  let key, sig;
+  try {
+    key = await crypto.subtle.importKey('pkcs8', pemToDer(sa.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  } catch (e) { throw new StageError('auth_key_import', e); }
+  try {
+    sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(unsigned));
+  } catch (e) { throw new StageError('auth_key_sign', e); }
+  let r;
+  try {
+    r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + b64url(sig) }),
+    });
+  } catch (e) { throw new StageError('auth_exchange', e); }
+  if (!r.ok) throw new StageError('auth_exchange', new Error('oauth ' + r.status));
   const j = await r.json();
   tokenCache = { token: j.access_token, exp: now + j.expires_in };
   return j.access_token;
@@ -215,7 +233,8 @@ async function verifyUser(req, env) {
   const acc = j.users && j.users[0];
   if (!acc || acc.disabled || acc.localId !== payload.user_id) return null;
   if (acc.validSince && payload.auth_time < Number(acc.validSince)) return null;
-  return { uid: acc.localId, email: String(acc.email || '').toLowerCase() };
+  // emailVerified يأتي من Google؛ أي قيمة غير true تعني غير موثّق ولا تُمنح صلاحية المهندس
+  return { uid: acc.localId, email: String(acc.email || '').toLowerCase(), emailVerified: acc.emailVerified === true };
 }
 // المهندس يُعرَّف بالإيميل نفسه المستخدم في التطبيق وقواعد Firestore (ENGINEER_EMAILS)، ولا يعتمد على وثيقة users
 function isEngineerEmail(env, email) {
@@ -225,13 +244,26 @@ function isEngineerEmail(env, email) {
 // Loads the authorization record. Read on every request, so changes apply immediately.
 async function loadAccess(env, who) {
   const uid = who.uid;
-  if (isEngineerEmail(env, who.email)) return { uid, role: 'eng', buildings: [], perms: {} };
+  // المهندس بالإيميل فقط إذا كان الإيميل موثّقاً؛ غير الموثّق لا يحصل على هذا الدور بأي مسار
+  if (who.emailVerified === true && isEngineerEmail(env, who.email)) return { uid, role: 'eng', buildings: [], perms: {} };
   const u = await fsGet(env, `users/${uid}`);
   if (!u || u.active === false || u.removed === true || !POLICY[u.role]) return null;
+  // دور المهندس من وثيقة المستخدم يشترط توثيق الإيميل أيضاً، حتى لا يوجد مسار بديل يتجاوز التحقق
+  if (u.role === 'eng' && who.emailVerified !== true) return null;
   const now = Date.now();
   if (u.from && now < u.from) return null;
   if (u.until && now >= u.until) return null;
   return { uid, role: u.role, buildings: u.buildings || [], perms: u.perms || {} };
+}
+// قرار موحّد عند وجود صورة بنفس requestId: لا يُرجع أي بيانات صورة إلا للمالك الأصلي،
+// وبشرط تطابق البناء وأن يبقى الرفع مسموحاً له على بناء الصورة المخزنة.
+function duplicateReply(access, who, id, stored, meta, cors) {
+  const owner = !!stored && stored.by === who.uid;
+  const sameBuilding = !!stored && stored.building === meta.building;
+  if (!owner || !sameBuilding || !allowed(access, 'upload', stored.building)) {
+    return json({ error: 'duplicate_forbidden' }, 409, cors);
+  }
+  return json({ id, duplicate: true, origSize: stored.origSize, dispSize: stored.dispSize, origSha: stored.origSha, dispSha: stored.dispSha }, 200, cors);
 }
 function allowed(access, action, building) {
   const p = POLICY[access.role];
@@ -300,6 +332,8 @@ export default {
 
       // GET /api/photos/:id?v=display|original
       const g = url.pathname.match(/^\/api\/photos\/([A-Za-z0-9_-]{6,80})$/);
+      // قراءة الصورة: تقرأ وثيقة Firestore وملف R2 فقط، ثم تكتب سجل تدقيق واحداً (photo_view أو photo_denied أو photo_integrity_mismatch).
+      // كتابة التدقيق جزء من العقد ويجب أن تنجح قبل إرسال الملف (fail-closed). لا تعدّل الوثيقة ولا ملف R2.
       if (req.method === 'GET' && g) {
         const meta = await fsGet(env, `photos/${g[1]}`);
         if (!meta || meta.kind !== 'r2') return json({ error: 'not_found' }, 404, cors);
@@ -346,7 +380,8 @@ export default {
         if (!/^[A-Za-z0-9_-]{16,64}$/.test(requestId)) return json({ error: 'bad_request_id' }, 400, cors);
         const id = 'p_' + requestId;
         const already = await at('firestore_precheck', () => fsGet(env, `photos/${id}`));
-        if (already) return json({ id, duplicate: true, origSize: already.origSize, dispSize: already.dispSize, origSha: already.origSha, dispSha: already.dispSha }, 200, cors);
+        // الصورة موجودة: لا نُرجع أي حجم أو بصمة إلا لمالكها الأصلي، وبشرط أن يبقى الرفع مسموحاً له على بناء الصورة.
+        if (already) return duplicateReply(access, who, id, already, meta, cors);
         const origKey = 'o/' + randHex(24), dispKey = 'd/' + randHex(24);
         await at('r2_put_orig', () => env.FILES.put(origKey, origBytes, { httpMetadata: { contentType: orig.type }, customMetadata: { photoId: id } }));
         await at('r2_put_disp', () => env.FILES.put(dispKey, dispBytes, { httpMetadata: { contentType: disp.type }, customMetadata: { photoId: id } }));
@@ -366,7 +401,8 @@ export default {
           origSize: origBytes.length, dispSize: dispBytes.length, origSha, dispSha,
           origIsDisplay: false, legacyId: '', by: who.uid, createdAt: Date.now(), verified: true, status: 'ok',
         });
-        if (outcome === 'duplicate') return json({ id, duplicate: true, origSize: origBytes.length, dispSize: dispBytes.length, origSha, dispSha }, 200, cors);
+        // سباق: أنشأ طلب آخر الوثيقة نفسها بين الفحص والكتابة. نقرأ الوثيقة المخزنة ونطبّق القرار نفسه، ولا نُرجع حجوم هذا الطلب
+        if (outcome === 'duplicate') return duplicateReply(access, who, id, await at('firestore_precheck', () => fsGet(env, `photos/${id}`)), meta, cors);
         await at('audit', () => audit(env, who, 'photo_upload', { photoId: id, building: meta.building, origSize: origBytes.length, dispSize: dispBytes.length }));
         return json({ id, origSize: origBytes.length, dispSize: dispBytes.length, origSha, dispSha }, 201, cors);
       }

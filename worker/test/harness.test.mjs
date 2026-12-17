@@ -26,6 +26,9 @@ const docsOf = prefix => [...fsDocs.keys()].filter(k => k.startsWith(prefix + '/
 
 /* ---------- fake identity: token -> account ---------- */
 let accounts;
+let raceSeed = null;
+let oauthStatus = 0; // إن كانت > 0: يرفض تبادل التوكن بهذه الحالة (محاكاة رفض Google)
+let FRESH = 0; // إن وُضعت دالة: يُنشأ سجل آخر لهذا المعرّف قبل رفض الإنشاء بـ409 (محاكاة سباق)
 const now = () => Math.floor(Date.now() / 1000);
 let RID = 0; const nextRid = () => 'rq_' + String(++RID).padStart(16, '0');
 function mkToken(uid, { alg = 'RS256', iss, aud, exp, auth_time, sub, user_id } = {}, env = {}) {
@@ -63,7 +66,10 @@ function makeR2() {
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
-  if (u.startsWith('https://oauth2.googleapis.com/token')) return json({ access_token: 'fake-access', expires_in: 3600 });
+  if (u.startsWith('https://oauth2.googleapis.com/token')) {
+    if (oauthStatus) return json({ error: 'invalid_grant' }, oauthStatus);
+    return json({ access_token: 'fake-access', expires_in: 3600 });
+  }
   if (u.startsWith('https://identitytoolkit.googleapis.com/v1/accounts:lookup')) {
     if (idFailNext) { idFailNext = false; throw new TypeError('fetch failed'); }
     const { idToken } = JSON.parse(init.body);
@@ -72,7 +78,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (!rec || (exp && exp < now())) return json({ error: { message: 'INVALID_ID_TOKEN' } }, 400);
     const acc = accounts[rec.uid];
     if (!acc) return json({ error: { message: 'USER_NOT_FOUND' } }, 400);
-    return json({ users: [{ localId: rec.uid, email: acc.email, disabled: !!acc.disabled, validSince: acc.validSince }] });
+    return json({ users: [{ localId: rec.uid, email: acc.email, emailVerified: acc.emailVerified !== false, disabled: !!acc.disabled, validSince: acc.validSince }] });
   }
   if (u.startsWith('https://firestore.googleapis.com/')) {
     if (u.endsWith('/documents:runQuery')) {
@@ -100,6 +106,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (method === 'POST') {
       const coll = path; const id = new URL(u).searchParams.get('documentId');
       fsCalls.push({ op: 'create', coll, id });
+      if (coll === 'photos' && raceSeed) { const seed = raceSeed; raceSeed = null; fsDocs.set('photos/' + id, fieldsOf(seed(id))); return json({ error: 'conflict' }, 409); }
       if (fsFailCollections.has(coll)) return json({ error: 'injected' }, 500);
       const key = coll + '/' + id;
       fsDocs.set(key, JSON.parse(init.body).fields);
@@ -131,7 +138,10 @@ function reset() {
     u_dis:  { email: 'disabled.auth@x.test', disabled: true },
     u_rev:  { email: 'revoked@x.test', validSince: String(now()) },
     u_ghost:{ email: 'ghost@x.test' },
+    u_engnv:{ email: 'eng@x.test', emailVerified: false }, // نفس إيميل المهندس لكن غير موثّق
+    u_engdoc:{ email: 'staff@x.test', emailVerified: false }, // وثيقة users بدور eng، وغير موثّق
   };
+  raceSeed = null; oauthStatus = 0;
   const user = (role, extra = {}) => fieldsOf({ role, active: true, buildings: [], perms: { photos: true, inspect: true }, ...extra });
   fsDocs.set('users/u_eng', user('eng'));
   fsDocs.set('users/u_fin', user('fore', { buildings: ['C2'] }));
@@ -142,6 +152,7 @@ function reset() {
   fsDocs.set('users/u_mgr', user('mgr'));
   fsDocs.set('users/u_dis', user('fore', { buildings: ['C2'] }));
   fsDocs.set('users/u_rev', user('fore', { buildings: ['C2'] }));
+  fsDocs.set('users/u_engdoc', user('eng')); // دور مهندس من وثيقة المستخدم، والحساب غير موثّق
   // photos: new R2-backed records and one legacy base64 record that must never change
   const seedPhoto = (id, building, tag) => {
     const dispKey = 'd/' + id, origKey = 'o/' + id;
@@ -665,4 +676,176 @@ test('identity: token with auth_time in the future is refused', async () => {
   const t = issue('u_fin', { auth_time: now() + 3600 });
   const r = await req('/api/photos/p_c2photo', { token: t });
   assert.equal(r.status, 401);
+});
+
+/* ---------- أمن: توثيق الإيميل، ملكية requestId، فصل القراءة عن الكتابة ---------- */
+const docSnapshot = () => JSON.stringify([...fsDocs.entries()].filter(([k]) => k.startsWith('photos/') || k.startsWith('users/') || k.startsWith('snags/') || k.startsWith('subs/')));
+const r2Keys = () => [...r2.m.keys()].sort().join('|');
+
+test('email verification: unverified address matching the engineer gets no engineer role (read, delete, upload)', async () => {
+  reset();
+  const t = tokOf('u_engnv');
+  assert.equal((await req('/api/photos/p_c2photo', { token: t })).status, 403, 'read refused');
+  const before = { docs: docSnapshot(), r2: r2Keys() };
+  assert.equal((await req('/api/photos/p_c2photo', { token: t, method: 'DELETE' })).status, 403, 'delete refused');
+  assert.equal((await uploadReq(t, { building: 'C2', floor: 1, apt: 1, requestId: nextRid() })).status, 403, 'upload refused');
+  assert.equal(docSnapshot(), before.docs, 'no Firestore change');
+  assert.equal(r2Keys(), before.r2, 'no R2 change');
+});
+
+test('email verification: the verified engineer still works (control)', async () => {
+  reset();
+  assert.equal((await req('/api/photos/p_c2photo', { token: tokOf('u_eng') })).status, 200);
+});
+
+test('requestId: a different foreman retrying the same requestId gets 409 and no size or hash', async () => {
+  reset();
+  const rid = 'shared_' + 'q'.repeat(18);
+  const first = await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  assert.equal(first.status, 201);
+  const objectsAfterFirst = r2.m.size;
+  const other = await uploadReq(tokOf('u_fout'), { building: 'C4', floor: 1, apt: 1, requestId: rid });
+  assert.equal(other.status, 409);
+  const body = await other.json();
+  for (const k of ['origSize', 'dispSize', 'origSha', 'dispSha']) assert.equal(body[k], undefined, k + ' withheld');
+  assert.equal(r2.m.size, objectsAfterFirst, 'no R2 change');
+});
+
+test('requestId: the owner retry still returns the stored metadata', async () => {
+  reset();
+  const rid = 'owner_' + 'z'.repeat(20);
+  const first = await (await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid })).json();
+  const retry = await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  assert.equal(retry.status, 200);
+  const j = await retry.json();
+  assert.equal(j.duplicate, true);
+  assert.equal(j.origSha, first.origSha);
+});
+
+test('requestId: engineer retry of another user’s upload is refused without metadata', async () => {
+  reset();
+  const rid = 'fromfore_' + 'w'.repeat(17);
+  await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  const r = await uploadReq(tokOf('u_eng'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  assert.equal(r.status, 409);
+  const j = await r.json();
+  assert.equal(j.origSha, undefined);
+});
+
+test('reads write only audit rows: no photo, user, or R2 change on a successful read', async () => {
+  reset();
+  fsCalls = [];
+  const docsBefore = docSnapshot(), r2Before = r2Keys();
+  assert.equal((await req('/api/photos/p_c2photo', { token: tokOf('u_fin') })).status, 200);
+  assert.ok(fsCalls.length >= 1, 'the read is audited');
+  assert.ok(fsCalls.every(c => c.coll === 'audit' && c.op === 'create'), 'the only write is an audit create');
+  assert.equal(docSnapshot(), docsBefore, 'documents unchanged');
+  assert.equal(r2Keys(), r2Before, 'R2 unchanged');
+});
+
+test('reads: each successful read writes exactly one photo_view row', async () => {
+  reset();
+  await req('/api/photos/p_c2photo', { token: tokOf('u_fin') });
+  assert.equal(auditRows('photo_view').length, 1);
+});
+
+test('pilot probe shape: engineer GET of a missing id writes nothing; no-token GET writes nothing', async () => {
+  reset();
+  fsCalls = [];
+  const docsBefore = docSnapshot(), r2Before = r2Keys();
+  assert.equal((await req('/api/photos/p_readonly_probe', { token: tokOf('u_eng') })).status, 404);
+  assert.equal((await req('/api/photos/p_readonly_probe')).status, 401);
+  assert.equal(fsCalls.length, 0, 'no Firestore write');
+  assert.equal(docSnapshot(), docsBefore);
+  assert.equal(r2Keys(), r2Before);
+});
+
+/* ---------- الجولة الثانية: مسار users بدور eng، وتوحيد قرار requestId، وسباق الإنشاء ---------- */
+test('eng role from a users document: an unverified account is refused; once verified it is allowed', async () => {
+  reset();
+  const t = tokOf('u_engdoc');
+  assert.equal((await req('/api/photos/p_c2photo', { token: t })).status, 403, 'unverified: read refused');
+  assert.equal((await req('/api/photos/p_c2photo', { token: t, method: 'DELETE' })).status, 403, 'unverified: delete refused');
+  accounts.u_engdoc.emailVerified = true;
+  assert.equal((await req('/api/photos/p_c2photo', { token: t })).status, 200, 'control: verified engineer reads');
+});
+
+test('requestId: owner retry with a different building is refused without metadata', async () => {
+  reset();
+  const rid = 'bldg_' + 'm'.repeat(19);
+  assert.equal((await uploadReq(tokOf('u_eng'), { building: 'C2', floor: 1, apt: 1, requestId: rid })).status, 201);
+  const r = await uploadReq(tokOf('u_eng'), { building: 'C4', floor: 1, apt: 1, requestId: rid });
+  assert.equal(r.status, 409);
+  const j = await r.json();
+  assert.equal(j.origSha, undefined, 'no hash for another building');
+  assert.equal(j.origSize, undefined);
+});
+
+test('requestId race: another owner created the same id first -> 409, no metadata, no new R2 object', async () => {
+  reset();
+  const rid = 'race_' + 'a'.repeat(20);
+  raceSeed = id => ({ kind: 'r2', building: 'C4', by: 'u_fout', origSize: 11, dispSize: 7, origSha: 'OTHER-O', dispSha: 'OTHER-D' });
+  const before = r2.m.size;
+  const r = await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  assert.equal(r.status, 409);
+  const text = await r.text();
+  assert.equal(text.includes('OTHER-O') || text.includes('OTHER-D'), false, 'other owner hashes not returned');
+  assert.equal(text.includes('origSize'), false, 'no sizes returned');
+  assert.equal(r2.m.size, before, 'requester objects removed');
+});
+
+test('requestId race: same owner and building -> the stored record is returned, not this request’s hashes', async () => {
+  reset();
+  const rid = 'race_own_' + 'b'.repeat(16);
+  raceSeed = () => ({ kind: 'r2', building: 'C2', by: 'u_fin', origSize: 11, dispSize: 7, origSha: 'STORED-O', dispSha: 'STORED-D' });
+  const r = await uploadReq(tokOf('u_fin'), { building: 'C2', floor: 1, apt: 1, requestId: rid });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.origSha, 'STORED-O');
+  assert.equal(j.origSize, 11);
+});
+
+/* ---------- التشخيص: مراحل المصادقة مع Firestore ---------- */
+// وحدة جديدة بذاكرة توكن فارغة، حتى لا يخفي توكن مخزَّن سابقاً الفشل المراد اختباره
+async function freshReq(envOverride, path, token) {
+  FRESH++;
+  const w = (await import('../src/index.js?fresh=' + FRESH)).default;
+  const h = token ? { Authorization: 'Bearer ' + token } : {};
+  return w.fetch(new Request('https://w.test' + path, { method: 'GET', headers: h }), { ...env, ...envOverride });
+}
+const badSa = (patch) => JSON.stringify({ ...JSON.parse(SA), ...patch });
+
+test('diagnostic: control: a valid FIREBASE_SA with a fresh token cache reads the photo (200)', async () => {
+  reset();
+  const r = await freshReq({ FIREBASE_SA: SA }, '/api/photos/p_c2photo', tokOf('u_fin'));
+  assert.equal(r.status, 200);
+});
+
+test('diagnostic: an unparsable FIREBASE_SA reports stage secret_parse, kind config_secret, and no key or secret text', async () => {
+  reset();
+  const [r, logs] = await captureLogs(() => freshReq({ FIREBASE_SA: '{"private_key": "BROKEN' }, '/api/photos/p_c2photo', tokOf('u_fin')));
+  assert.equal(r.status, 500);
+  assert.equal((await r.json()).stage, 'secret_parse');
+  assert.match(logs, /"stage":"secret_parse"/);
+  assert.match(logs, /"kind":"config_secret"/);
+  assert.equal(/BROKEN|private_key|BEGIN/.test(logs), false, 'no secret text in logs');
+});
+
+test('diagnostic: an invalid private key reports stage auth_key_import, kind config_secret', async () => {
+  reset();
+  const [r, logs] = await captureLogs(() => freshReq({ FIREBASE_SA: badSa({ private_key: 'abcd' }) }, '/api/photos/p_c2photo', tokOf('u_fin')));
+  assert.equal(r.status, 500);
+  assert.equal((await r.json()).stage, 'auth_key_import');
+  assert.match(logs, /"kind":"config_secret"/);
+  assert.equal(logs.includes('abcd'), false, 'key material not logged');
+});
+
+test('diagnostic: Google rejects the token exchange: stage auth_exchange, status 400, kind auth_rejected', async () => {
+  reset(); oauthStatus = 400;
+  const [r, logs] = await captureLogs(() => freshReq({ FIREBASE_SA: SA }, '/api/photos/p_c2photo', tokOf('u_fin')));
+  assert.equal(r.status, 500);
+  assert.equal((await r.json()).stage, 'auth_exchange');
+  assert.match(logs, /"status":400/);
+  assert.match(logs, /"kind":"auth_rejected"/);
+  assert.equal(logs.includes('invalid_grant') || logs.includes('fake-access'), false, 'no Google body or token in logs');
 });

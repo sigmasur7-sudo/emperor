@@ -1,4 +1,5 @@
 import * as D from './data.js';
+import { accessFor, verifySendMessage, checkFailureMessage, verifyPendingMessage, latestGuard, profileErrorAction } from './auth-gate.mjs';
 
 /* ---------- المواصفات ---------- */
 const B = ['C2', 'C4', 'C6'], FL = 16, AP = 4; // الطوابق من 0 إلى 15، كل طابق 4 شقق
@@ -1060,7 +1061,7 @@ function vUsers() {
   const RL = { pending: ['بانتظار موافقتك', 'c-wn'], fore: ['فورمن مفعّل', 'c-ok'], blocked: ['موقوف', 'c-bad'], removed: ['محذوف · بياناته محفوظة', 'c-bad'] };
   return header({ title: 'الحسابات', sub: 'وافق على حسابات الفورمنية أو أوقفها', back: 'home' }) +
   `<div class="wrap"><div class="ck-tools"><button class="btn pri grow" data-a="shareApp">مشاركة رابط التطبيق</button><button class="btn grow" data-a="copyApp">نسخ الرابط</button></div>
-  <div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويطلع هنا حتى توافق عليه.</div>
+  <div class="note c-p">ارسل رابط التطبيق للفورمن. يسوي حساب بإيميله، ويأكد الإيميل من رسالة التحقق، ويطلع هنا حتى توافق عليه.</div>
   ${viewerBlock()}
   <div class="h2"><h2>الفورمنية</h2></div>
   ${us.length ? us.map(u => { const r = RL[u.removed ? 'removed' : u.role] || RL.pending; return `<div class="card"><div class="row"><b class="grow">${esc(u.name || 'بدون اسم')}</b><span class="chip ${r[1]}">${r[0]}</span></div><span class="mute lat">${esc(u.email)}</span>
@@ -1203,14 +1204,28 @@ function vAuth() {
   <div class="err" id="aerr" role="alert"></div>
   <button class="btn pri" type="submit">${m === 'login' ? 'دخول' : m === 'reg' ? 'إنشاء الحساب' : 'إرسال رابط تغيير الرمز'}</button></form>
   <div class="row" style="justify-content:center">${m !== 'login' ? '<button class="lnk" data-a="am" data-m="login">عندي حساب</button>' : '<button class="lnk" data-a="am" data-m="reg">سوّي حساب جديد</button><button class="lnk" data-a="am" data-m="reset">نسيت الرمز</button>'}</div>
-  <span class="mute" style="text-align:center">الفورمن يسوي حساب، والمهندس يوافق عليه من التطبيق. الزائر المدعو: سوّ حساب جديد بنفس الإيميل المدعو فيه، ويدخل مباشرة كزائر.</span></div>`;
+  <span class="mute" style="text-align:center">الفورمن يسوي حساب ويأكد إيميله من رسالة التحقق، والمهندس يوافق عليه من التطبيق. الزائر المدعو: سوّ حساب جديد بنفس الإيميل المدعو فيه، وأكّد الإيميل من رسالة التحقق، وبعدها يدخل مباشرة كزائر.</span></div>`;
 }
 const vMsg = (title, body, out) => `<div class="boot">${logo}<b style="font-size:17px">${title}</b><span class="mute" style="max-width:340px">${body}</span>${out ? '<button class="btn" data-a="logout">تسجيل خروج</button>' : ''}</div>`;
+
+// يُربط عند بدء التطبيق بدالة تحميل الحساب (handleUser) حتى تقدر أزرار الشاشات تستدعيها
+let reloadAccount = null;
+// شاشة التحقق: الحساب ما يفتح شي قبل تأكيد الإيميل. النص يعكس نتيجة الإرسال الفعلية
+function vVerify() {
+  return `<div class="boot">${logo}<b style="font-size:17px">أكّد إيميلك أولاً</b><span class="mute" style="max-width:340px">${esc(verifySendMessage(D.verifySendState(), S.email))}</span><div class="row"><button class="btn pri grow" data-a="vfCheck">تحققت من بريدي</button><button class="btn grow" data-a="vfResend">أعد إرسال الرسالة</button></div><span id="vfmsg" class="mute" style="font-size:13px;max-width:340px;text-align:center"></span><button class="btn" data-a="logout">تسجيل خروج</button></div>`;
+}
+const setVfMsg = t => { const el = document.getElementById('vfmsg'); if (el) el.textContent = t; };
+// شاشة فشل تحميل الحساب (مثلاً انقطاع الاتصال أثناء قراءة الملف): ما نخمّن الدور، نعرض إعادة المحاولة
+function vLoadError() {
+  return `<div class="boot">${logo}<b style="font-size:17px">تعذّر تحميل حسابك</b><span class="mute" style="max-width:340px">تأكد من الاتصال بالإنترنت ثم اضغط "أعد المحاولة". ما نقدر نحدد صلاحياتك بدون بيانات الحساب.</span><div class="row"><button class="btn pri grow" data-a="retryLoad">أعد المحاولة</button></div><button class="btn" data-a="logout">تسجيل خروج</button></div>`;
+}
 
 function render() {
   if (!D.configured) { app.innerHTML = vMsg('التطبيق يحتاج إعداد', 'افتح ملف config.js وحط إعدادات Firebase وإيميل المهندس. الشرح الكامل بملف README.'); return; }
   if (S.role === null) return;
   if (S.role === 'out') { app.innerHTML = vAuth(); return; }
+  if (S.role === 'verify') { app.innerHTML = vVerify(); return; }
+  if (S.role === 'loadError') { app.innerHTML = vLoadError(); return; }
   if (S.role === 'pending') { app.innerHTML = vMsg('بانتظار موافقة المهندس', 'انسوى حسابك. أول ما يوافق المهندس عليه، التطبيق ينفتح وحده.', true); return; }
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   if (S.role === 'viewer' && !VIEWER_VIEWS.includes(S.v.n)) S.v.n = 'vhome';
@@ -1752,8 +1767,25 @@ const A = {
   aord: d => { S.v.aord = d.o === 'desc' ? 'desc' : 'asc'; go('flr', true); },
   am: d => { S.authMode = d.m; render(); },
   logout: () => D.logout(),
+  // التحقق من البريد: نجدد الحالة من السيرفر، ولما تصير موثّقة نعيد تحميل الحساب كاملاً
+  // فحص التحقق: إما فشل الفحص نفسه (اتصال)، أو البريد لم يُوثَّق بعد، أو صار موثّقاً فنعيد تحميل الحساب
+  vfCheck: async () => {
+    let ok;
+    try { ok = await D.syncVerification(); }
+    catch (e) { setVfMsg(checkFailureMessage(e && e.code)); return; }
+    if (ok) { if (reloadAccount) reloadAccount(D.currentUser()); return; }
+    setVfMsg(verifyPendingMessage);
+  },
+  // إعادة إرسال رسالة التحقق: نعرض حالة الإرسال الفعلية في الشاشة نفسها
+  vfResend: async () => {
+    const pending = D.resendVerification();
+    render();
+    await pending;
+    render();
+  },
+  retryLoad: () => { if (reloadAccount) reloadAccount(D.currentUser()); },
   menu: () => openSheet(`<h3>${esc((S.me && S.me.name) || '')}</h3><span class="mute lat">${esc(S.email)}</span>
-    ${S.role === 'eng' ? `<b>شلون تضيف فورمن</b><ol class="steps"><li>ارسل رابط هذا التطبيق للفورمن.</li><li>يفتحه ويختار "سوّي حساب جديد" بإيميله.</li><li>يطلعلك بشاشة الحسابات، وتضغط "تفعيل كفورمن".</li></ol><span class="mute">السيرفر نفسه يمنع الفورمن من تعديل حالة الشقق أو الملاحظات أو الاعتمادات.</span>` : ''}
+    ${S.role === 'eng' ? `<b>شلون تضيف فورمن</b><ol class="steps"><li>ارسل رابط هذا التطبيق للفورمن.</li><li>يفتحه ويختار "سوّي حساب جديد" بإيميله.</li><li>يفتح رسالة تأكيد الإيميل اللي توصله، ويضغط الرابط فيها، ثم يرجع للتطبيق ويضغط "تحققت من بريدي". ما يقدر يستخدم التطبيق قبل تأكيد الإيميل.</li><li>يطلعلك بشاشة الحسابات، وتضغط "تفعيل كفورمن".</li></ol><span class="mute">السيرفر نفسه يمنع الفورمن من تعديل حالة الشقق أو الملاحظات أو الاعتمادات.</span>` : ''}
     <b>تنصيب على الموبايل</b><span class="mute">أندرويد: من قائمة المتصفح اختار "إضافة إلى الشاشة الرئيسية". آيفون (Safari): زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".</span>
     ${S.role !== 'fore' ? '<button class="btn" data-a="rview">التقارير وإصدار PDF</button>' : ''}
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
@@ -1969,7 +2001,7 @@ app.addEventListener('submit', async e => {
   btn.disabled = true; err.textContent = '';
   try {
     if (S.authMode === 'login') await D.login(email, pw);
-    else if (S.authMode === 'reg') await D.register(name, email, pw);
+    else if (S.authMode === 'reg') { await D.register(name, email, pw); render(); }
     else { await D.resetPw(email); err.style.color = 'var(--ok)'; err.textContent = 'انرسل رابط تغيير الرمز لإيميلك'; }
   } catch (x) { err.textContent = AUTHERR[x.code] || 'صار خطأ، حاول مرة ثانية'; }
   btn.disabled = false;
@@ -2023,27 +2055,54 @@ try { history.replaceState({ v: snapV(), y: 0, i: 0 }, ''); } catch (e) {}
 if (!D.configured) render();
 else {
   let profUnsub = null;
-  D.watchAuth(async user => {
+  // يحدد الدور من حالة الحساب (توثيق الإيميل + الملف). ما يُمنح دور قبل التحقق، إلا للحسابات القديمة للفورمن والزائر.
+  function applyAccess(user, p) {
+    if (p) S.me = p;
+    const prev = S.role;
+    const acc = accessFor({ emailVerified: user.emailVerified === true, isEng: D.isEngEmail(S.email), profile: S.me });
+    S.role = acc.state;
+    if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore' || S.role === 'viewer') { S.v.n = S.role === 'fore' ? 'fhome' : S.role === 'viewer' ? 'vhome' : 'home'; startData(); } }
+    const sk = S.role === 'fore' ? JSON.stringify([S.me.buildings || [], S.me.perms || {}, S.me.active, S.me.from, S.me.until]) : '';
+    if (S.role === 'fore' && prev === 'fore' && sk !== S.scopeKey) { stop(); startData(); }
+    S.scopeKey = sk;
+    render();
+    if (S.role === 'eng') setupPush();
+  }
+  // كل استدعاء لـ handleUser يسجّل رقماً جديداً. أي تحميل قديم يتوقف بعد أي await إذا صار غير الأحدث،
+  // فلا يتكرر الاستماع ولا تُكتب نتيجة قديمة فوق أحدث
+  const isCurrentLoad = latestGuard();
+  // المسار الوحيد لتحميل الحساب: يُستدعى عند تسجيل الدخول، وعند التحقق من البريد، وعند إعادة المحاولة
+  async function handleUser(user) {
+    const current = isCurrentLoad();
     stop(); if (profUnsub) { profUnsub(); profUnsub = null; }
     if (!user) { S.role = 'out'; S.uid = null; S.me = null; render(); return; }
     S.uid = user.uid; S.email = user.email || ''; S.role = null; S.apts = {}; S.snags = {}; S.subs = {}; S.users = {}; loadDraft();
-    S.me = await D.ensureProfile(user);
-    const apply = p => {
-      if (p) S.me = p;
-      const prev = S.role;
-      const r = D.isEngEmail(S.email) ? 'eng' : (S.me && S.me.role) || 'pending';
-      // الزائر الموقوف أو المحذوف يُعامل كحساب موقوف
-      const vOff = r === 'viewer' && !!S.me && (S.me.active === false || S.me.removed === true);
-      S.role = r === 'eng' ? 'eng' : r === 'fore' ? 'fore' : (r === 'viewer' && !vOff) ? 'viewer' : (r === 'blocked' || vOff) ? 'blocked' : 'pending';
-      if (prev !== S.role) { stop(); if (S.role === 'eng' || S.role === 'fore' || S.role === 'viewer') { S.v.n = S.role === 'fore' ? 'fhome' : S.role === 'viewer' ? 'vhome' : 'home'; startData(); } }
-      const sk = S.role === 'fore' ? JSON.stringify([S.me.buildings || [], S.me.perms || {}, S.me.active, S.me.from, S.me.until]) : '';
-      if (S.role === 'fore' && prev === 'fore' && sk !== S.scopeKey) { stop(); startData(); }
-      S.scopeKey = sk;
-      render();
-      if (S.role === 'eng') setupPush();
-    };
-    apply(null);
-    profUnsub = D.watchProfile(user.uid, apply);
+    try {
+      await D.ensureVerifiedClaim(user);
+      if (!current()) return;
+      S.me = await D.ensureProfile(user);
+      if (!current()) return;
+    } catch (e) {
+      // فشلت القراءة: لا نخمّن الدور، نعرض شاشة إعادة المحاولة
+      if (!current()) return;
+      S.role = 'loadError'; render(); return;
+    }
+    applyAccess(user, null);
+    profUnsub = D.watchProfile(user.uid, p => { if (current()) applyAccess(D.currentUser() || user, p); }, () => {
+      // خطأ الاستماع لا يغيّر الدور أبداً. إذا لم يُعرف الدور بعد نعرض إعادة المحاولة، وإلا نُبقي الدور المعروف
+      if (!current()) return;
+      if (profileErrorAction(S.role) === 'loadError') { S.role = 'loadError'; render(); return; }
+      toast('تعذّر تحديث بيانات حسابك الآن. الصلاحيات الحالية باقية، حاول لاحقاً.');
+    });
+  }
+  reloadAccount = handleUser;
+  D.watchAuth(handleUser);
+  // لما يرجع المستخدم للتطبيق (بعد ما يفتح الرابط في البريد) نتحقق تلقائياً إذا كان ينتظر التحقق
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || S.role !== 'verify') return;
+    let ok = false;
+    try { ok = await D.syncVerification(); } catch (e) { return; }
+    if (ok) handleUser(D.currentUser());
   });
 }
 setInterval(() => checkReminders(), 60000);
@@ -2081,7 +2140,7 @@ function tryOpenTarget() {
   if (!S.role || S.role === 'out') return;          // ينتظر تسجيل الدخول
   if (!S.aptsReady || !S.snagsReady) return;        // ينتظر تحميل البيانات
   clearTarget();
-  if (S.role === 'pending' || S.role === 'blocked') return msgSheet('حسابك بانتظار الموافقة أو موقوف، ما تكدر تفتح هذه الملاحظة.');
+  if (S.role === 'verify' || S.role === 'loadError' || S.role === 'pending' || S.role === 'blocked') return msgSheet('حسابك بانتظار الموافقة أو موقوف، ما تكدر تفتح هذه الملاحظة.');
   const sn = t.noteId ? S.snags[t.noteId] : null;
   if (t.noteId && !sn) return msgSheet('الملاحظة لم تعد موجودة، أو ما عندك صلاحية الوصول إليها.');
   const apt = (sn && sn.apt) || t.aptId;

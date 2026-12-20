@@ -1,0 +1,13 @@
+{
+  "name": "emperor-emulator-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firebase Emulator tests (Firestore rules, transactions, offline cache, Auth flow). Run locally with the emulators; not part of the default test run.",
+  "scripts": {
+    "test": "node --test ."
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.0",
+    "firebase": "10.12.2"
+  }
+}

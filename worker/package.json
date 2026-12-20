@@ -1,0 +1,13 @@
+{
+  "name": "emperor-files",
+  "private": true,
+  "type": "module",
+  "description": "EMPEROR private file gateway (Cloudflare Worker + R2). Pilot phase.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

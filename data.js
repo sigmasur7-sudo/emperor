@@ -141,6 +141,9 @@ export async function onWebPush(cb) { const m = await loadMsg(); if (await m.isS
 export const setRole = (uid, role) => updateDoc(doc(db, 'users', uid), { role });
 export const updateUser = (uid, data) => updateDoc(doc(db, 'users', uid), data);
 // قائمة بنود الشقة (الأقسام والفقرات): وثيقة واحدة يكتبها المهندس فقط
+export function watchBuildings(cb, err) { return onSnapshot(collection(db, 'buildings'), (snap) => cb(toMap(snap)), err); }
+// section: 'structures' | 'finish' | null (غير مصنفة). تُحدَّث الوثيقة نفسها ولا تُحذف
+export function setBuildingSection(code, section) { return setDoc(doc(db, 'buildings', code), { section }); }
 export const watchChecklist = (cb, err) => onSnapshot(doc(db, 'checklist', 'main'), (s) => cb(s.exists() ? s.data() : null), err);
 export const setChecklist = (data) => setDoc(doc(db, 'checklist', 'main'), data);
 // حفظ القالب بإصدار: لا يُكتب إلا إذا كان الإصدار الحالي في السيرفر هو نفسه اللي بدأ منه المهندس

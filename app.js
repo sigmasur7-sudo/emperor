@@ -1,5 +1,6 @@
 import * as D from './data.js';
 import { accessFor, verifySendMessage, checkFailureMessage, verifyPendingMessage, latestGuard, profileErrorAction } from './auth-gate.mjs';
+import { normalizeSection, groupBuildings, sectionProgress } from './sections.mjs';
 
 /* ---------- المواصفات ---------- */
 const B = ['C2', 'C4', 'C6'], FL = 16, AP = 4; // الطوابق من 0 إلى 15، كل طابق 4 شقق
@@ -182,8 +183,60 @@ function recentActs(n = 5) {
 function vBlds() {
   const bs = B.map(b => [b, bInfo(b)]);
   return header({ title: 'البنايات', sub: 'اختر بناية لعرض طوابقها وشققها', back: S.role === 'fore' ? 'fhome' : 'home' }) +
-  `<div class="wrap">${staleNote()}${bs.map(([b, i]) => { const p = Math.round(i.items / (FL * AP * TOTAL) * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
+  `<div class="wrap">${staleNote()}${unclassNote()}${bs.map(([b, i]) => { const p = Math.round(i.items / (FL * AP * TOTAL) * 100); return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b>${secBadge(b)}<span class="mute">${FL} طابق · ${FL * AP} شقة</span></span><span class="bar"><i style="width:${p}%;background:var(--acc)"></i><i style="width:${i.snag / 64 * 100}%;background:var(--wn)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} من 64 · بانتظار الإصلاح ${i.snag} · بانتظار الفحص ${i.pend}</span></span>${ic.chev}</button>`; }).join('')}</div>`;
 }
+
+/* ---------- تصنيف البنايات: Structures أو Finish فقط، والبناية تتبع قسماً واحداً ---------- */
+const SEC_INFO = {
+  structures: { title: 'Structures', ar: 'الأعمال الإنشائية', sub: 'الهيكل الإنشائي', ico: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21h16"/><path d="M8 21V4h9"/><path d="M8 8h9"/><path d="M14 4v4"/><path d="M11 8l-3 6h6z"/><path d="M14 12l2 3"/></svg>' },
+  finish: { title: 'Finish', ar: 'أعمال التشطيبات', sub: 'التشطيبات النهائية', ico: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="13" height="5" rx="2.5"/><path d="M17 5.5h2.5"/><path d="M10.5 8v4"/><path d="M10.5 12v9"/></svg>' }
+};
+const secOf = code => (S.bsec && S.bsec[code]) || null;
+const bsecCodes = sec => B.filter(b => secOf(b) === sec);
+const unclassifiedCodes = () => groupBuildings(B, secOf).unclassified;
+const secStats = sec => sectionProgress(bsecCodes(sec), bInfo, { floors: FL, apts: AP, checklistTotal: TOTAL });
+const secOpenSnags = codes => Object.values(S.snags).filter(s => IT[s.it] && s.status === 'open' && codes.includes(String(s.apt || '').split('-')[0])).length;
+const secBadge = b => { const sec = secOf(b); return sec ? `<span class="chip">${SEC_INFO[sec].title}</span>` : '<span class="chip c-wn">غير مصنفة</span>'; };
+const unclassNote = () => {
+  if (S.bsecErr) return '<div class="note c-wn"><span class="grow"><b>تعذّر تحميل تصنيف البنايات حالياً</b></span></div>';
+  const un = unclassifiedCodes();
+  return un.length ? `<div class="note c-wn"><span class="grow"><b>بنايات غير مصنفة: ${un.join('، ')}</b><br><small>لا تظهر في Structures ولا Finish حتى يُحدَّد قسمها من صفحة البناية.</small></span></div>` : '';
+};
+const secControl = b => {
+  if (S.role !== 'eng') return '';
+  const cur = secOf(b);
+  const opt = (v, label) => `<button class="${cur === v ? 'on' : ''}" data-a="sctl" data-b="${b}" data-s="${v === null ? 'null' : v}">${label}</button>`;
+  return `<section class="bsec-ctl" aria-label="تصنيف البناية"><div class="h2 sm"><h2>تصنيف البناية</h2><span class="mute">${cur ? SEC_INFO[cur].title : 'غير مصنفة'}</span></div><div class="seg" role="group" aria-label="اختر القسم">${opt('structures', 'Structures')}${opt('finish', 'Finish')}${opt(null, 'إلغاء التصنيف')}</div><p class="mute" style="font-size:12px;margin:8px 2px 0">إلغاء التصنيف لا يحذف أي بيانات للبناية، ويعيدها إلى "غير مصنفة".</p></section>`;
+};
+function setSec(b, s) {
+  if (S.role !== 'eng') return;
+  const prev = secOf(b);
+  S.bsec = { ...(S.bsec || {}), [b]: s };
+  render();
+  D.setBuildingSection(b, s).then(() => toast('تم حفظ تصنيف البناية')).catch(e => { S.bsec = { ...S.bsec, [b]: prev }; render(); fail(e); });
+}
+function homeSections() {
+  const card = sec => {
+    const st = secStats(sec), m = SEC_INFO[sec], p = st.pct;
+    return `<button class="sec-card" data-a="go" data-n="${sec === 'structures' ? 'secS' : 'secF'}" aria-label="${m.title} - ${m.ar}"><span class="sec-ico">${m.ico}</span><b class="sec-title">${m.title}</b><span class="sec-desc">${m.ar}<br><small>(${m.sub})</small></span><span class="sec-foot"><span class="sec-pct">${p === null ? '—' : p + '%'}</span><span class="bar sec-bar"><i style="width:${p || 0}%"></i></span></span></button>`;
+  };
+  const sum = sec => { const st = secStats(sec), p = st.pct; return `<div class="sec-sum-row"><span>${SEC_INFO[sec].title}</span><span class="bar"><i style="width:${p || 0}%;background:var(--acc)"></i></span><b>${p === null ? '—' : p + '%'}</b></div>`; };
+  const empty = !B.some(b => secOf(b));
+  return `<div class="sec-grid">${card('structures')}${card('finish')}</div>`
+    + (empty && S.bsecReady ? '<div class="note"><span class="grow"><b>لا توجد بنايات مصنفة بعد</b><br><small>افتح البناية من صفحة البنايات وحدّد قسمها.</small></span></div>' : '')
+    + `<section class="sec-sum" aria-label="ملخص الأقسام"><div class="h2 sm"><h2>ملخص الأقسام</h2></div>${sum('structures')}${sum('finish')}</section>`;
+}
+function vSecList(sec) {
+  const m = SEC_INFO[sec], codes = bsecCodes(sec), st = secStats(sec), p = st.pct;
+  const rows = codes.map(b => {
+    const i = bInfo(b), pb = Math.round(i.items / (FL * AP * TOTAL) * 100);
+    return `<button class="bcard" data-a="bldg" data-b="${b}"><span class="bcode">${b}</span><span class="grow" style="display:flex;flex-direction:column;gap:6px"><span class="row" style="justify-content:space-between"><b>البناية ${b}</b><span class="mute">${pb}%</span></span><span class="bar"><i style="width:${pb}%;background:var(--acc)"></i></span><span class="mute" style="font-size:12px">مكتملة ${i.done} · جاهزة ${i.ready} · بانتظار الفحص ${i.pend} · بانتظار الإصلاح ${i.snag}</span></span></button>`;
+  }).join('');
+  const summary = `<section class="sec-sum"><div class="row" style="justify-content:space-between"><b>نسبة إنجاز ${m.title}</b><b>${p === null ? '—' : p + '%'}</b></div><div class="bar" style="margin-top:8px"><i style="width:${p || 0}%;background:var(--acc)"></i></div><div class="mute" style="font-size:13px;margin-top:10px">البنايات: ${st.buildings} · الشقق: ${st.apartments} · مكتملة: ${st.done} · جاهزة للاعتماد: ${st.ready} · بانتظار الفحص: ${st.waitingInspection} · بانتظار الإصلاح: ${st.waitingRepair} · ملاحظات مفتوحة: ${secOpenSnags(codes)}</div></section>`;
+  const body = codes.length ? rows : `<div class="empty">لا توجد بنايات مصنفة تحت ${m.title} بعد. افتح البناية من صفحة البنايات وحدّد قسمها.</div>`;
+  return header({ title: m.title, sub: m.ar, back: 'home' }) + `<div class="wrap">${staleNote()}${unclassNote()}${summary}<div class="sec-list">${body}</div></div>`;
+}
+
 function vHome() {
   const t = { done: 0, snag: 0, pend: 0, ready: 0, items: 0 };
   B.forEach(b => { const i = bInfo(b); t.done += i.done; t.snag += i.snag; t.pend += i.pend; t.ready += i.ready; t.items += i.items; });
@@ -212,11 +265,6 @@ function vHome() {
     { l: 'الفريق', ico: ic.users, n: pu, a: 'data-a="go" data-n="users" data-tip="الحسابات: وافق على حسابات الفورمن أو أوقفها"' },
     { l: 'الأولوية', ico: ic.flag, n: prioN, a: 'data-a="go" data-n="prio" data-tip="ملاحظات الأولوية"' }
   ].map(q => `<button class="qa" ${q.a} aria-label="${q.l}"><span class="qa-ico">${q.ico}</span><span class="qa-l">${q.l}</span>${q.n ? `<span class="badge">${q.n}</span>` : ''}</button>`).join('');
-  const bRows = bs.map(([b, i]) => {
-    const p = Math.round(i.items / (FL * AP * TOTAL) * 100);
-    const closed = sn.filter(x => String(x.apt || '').startsWith(b + '-') && x.status === 'closed').length;
-    return `<button class="bx" data-a="bldg" data-b="${b}"><span class="bx-top"><span class="bx-img"><img src="assets/bld-${b}.webp" alt="صورة بناية ${b}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/bld-default.webp'"></span><span class="bx-main"><b>${b}</b><span>عدد الشقق: ${FL * AP}</span></span><span class="bx-p">${p}%</span></span><span class="bar bx-bar"><i style="width:${p}%"></i></span><span class="bx-chips"><span class="bxc c-cl"><small>مغلقة</small><b>${closed}</b></span><span class="bxc c-pv"><small>بانتظار الفحص</small><b>${i.pend}</b></span><span class="bxc c-sn"><small>بانتظار الإصلاح</small><b>${i.snag}</b></span></span></button>`;
-  }).join('');
   return `<div class="wrap dash">${staleNote()}${top}<div class="qa-row">${qa}</div>${alerts}
   <section class="hero2 ov" aria-label="نسبة الإنجاز العام للمشروع">
     <div class="ov-top">
@@ -237,7 +285,7 @@ function vHome() {
     <div class="tile s-snag"><span class="tic">${I.wrench}</span><b>${t.snag}</b><span>بانتظار الإصلاح</span></div>
     <div class="tile s-done"><span class="tic">${I.check}</span><b>${t.done}</b><span>مكتملة</span></div>
   </div>
-  <div class="bsec"><div class="h2 sm"><button class="lnk" data-a="go" data-n="blds">عرض الكل</button><h2>بيانات الأبنية</h2></div>${bRows}</div>
+  ${unclassNote()}${homeSections()}
   </div>`;
 }
 function vBldg() {
@@ -267,7 +315,7 @@ function vBldg() {
   }
   const art = `<svg class="bhead-art" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><rect x="250" y="30" width="60" height="140" fill="#fff"/><rect x="315" y="60" width="50" height="110" fill="#fff"/><rect x="180" y="70" width="48" height="100" fill="#fff"/><rect x="368" y="90" width="40" height="80" fill="#fff"/></svg>`;
   return `<div class="bld-stick"><div class="bhead">${art}<div class="bhead-row"><span class="bhead-ico">${I.bld}</span><div class="bhead-txt"><h1>البناية ${b}</h1><span>${FL} طوابق · ${FL * AP} شقة</span></div><button class="bhead-back" data-a="go" data-back="1" data-n="blds" aria-label="رجوع">${I.back}</button></div></div></div>
-  <div class="bwrap bld-wrap">${staleNote()}
+  <div class="bwrap bld-wrap">${staleNote()}${secControl(b)}
     <div class="bp-row"><button class="btn pri grow" data-a="bpchoose" data-b="${b}">إصدار تقرير PDF للبناية</button></div>
     ${floorHead}
     <div class="flr-list">${floors}</div>
@@ -1230,7 +1278,7 @@ function render() {
   if (S.role === 'blocked') { app.innerHTML = vMsg('الحساب موقوف', 'راجع المهندس حتى يفعّل حسابك.', true); return; }
   if (S.role === 'viewer' && !VIEWER_VIEWS.includes(S.v.n)) S.v.n = 'vhome';
   const v = S.v.n;
-  const map = { vhome: vVHome, vmon: vVMon, flr: vFloor, home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
+  const map = { vhome: vVHome, vmon: vVMon, flr: vFloor, home: vHome, blds: vBlds, bldg: vBldg, sec: vSec, secS: () => vSecList('structures'), secF: () => vSecList('finish'), apt: S.role === 'fore' ? vFApt : vApt, snags: vSnags, review: vReview, rdet: vRevDet, users: vUsers, fhome: vFHome, fsubs: vFSubs, fsum: vFSum, prio: vPrio, pdet: vPdet, perms: vPerms };
   const y = window.scrollY;
   const showNav = S.role !== 'viewer' && ['home', 'fhome', 'blds'].includes(v);
   app.innerHTML = (map[v] || (S.role === 'fore' ? vFHome : S.role === 'viewer' ? vVHome : vHome))() + (showNav ? nav() : '');
@@ -1790,6 +1838,7 @@ const A = {
     ${S.role !== 'fore' ? '<button class="btn" data-a="rview">التقارير وإصدار PDF</button>' : ''}
     <div class="row"><button class="btn bad grow" data-a="logout">تسجيل خروج</button><button class="btn" data-a="close">إغلاق</button></div>`),
   bldg: d => { S.v.b = d.b; S.v.filter = 'all'; go('bldg'); },
+  sctl: d => setSec(d.b, d.s === 'null' ? null : d.s),
   filter: d => { S.v.filter = d.f; go('bldg', true); },
   floorOrder: d => { S.v.fo = d.o === 'asc' ? 'asc' : 'desc'; try { localStorage.setItem('emp_floor_order', S.v.fo); } catch (e) {} go('bldg', true); },
   pview: d => { S.v.pu = d.u; go('perms'); },
@@ -2029,6 +2078,7 @@ function startData() {
   S.unsubs.push(D.watchChecklist(cfg => { applyChecklist(cfg); render(); }, () => { applyChecklist(null); render(); }));
   S.unsubs.push(D.watchCol('apts', (m, c) => { S.apts = m; S.aptsReady = true; mark(c); render(); tryOpenTarget(); }, err, sc));
   S.unsubs.push(D.watchCol('snags', (m, c) => { S.snags = m; S.snagsReady = true; mark(c); render(); checkReminders(); tryOpenTarget(); processPendingPhotos(); }, err, sc));
+  S.unsubs.push(D.watchBuildings(m => { S.bsec = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, normalizeSection(v && v.section)])); S.bsecReady = true; S.bsecErr = false; render(); }, e => { console.error(e); S.bsecReady = false; S.bsecErr = true; render(); }));
   if (S.role === 'eng') {
     S.unsubs.push(D.watchCol('subs', m => { S.subs = m; render(); }, err)); S.unsubs.push(D.watchCol('users', m => { S.users = m; render(); }, err));
     S.unsubs.push(D.watchViews(m => { S.views = m; render(); }, err)); S.unsubs.push(D.watchInvites(m => { S.invites = m; render(); }, err));

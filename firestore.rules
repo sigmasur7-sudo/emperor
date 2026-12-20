@@ -71,6 +71,40 @@ service cloud.firestore {
       allow read: if isEng() || isViewer() || isFore();
       allow write: if isEng();
     }
+    // تصنيف البنايات: وثيقة لكل بناية بحقل section فقط. القيم المعتمدة: structures أو finish أو null (غير مصنفة).
+    // الوثيقة لا تُحذف أبداً، وتغيير التصنيف أو إلغاؤه يكون بتحديث الوثيقة نفسها.
+    // الفورمن يقرأ فقط وبشرط أن يكون مفعّلاً وضمن فترة صلاحيته (fOk)، والزائر يقرأ فقط إن كان مفعّلاً وغير محذوف.
+    match /buildings/{code} {
+      // فحص صلاحية الفورمن لقراءة buildings فقط. fOk() لا تتغير.
+      // active يجب أن يكون true صراحةً.
+      // إن غاب from وuntil معاً: نافذة مفتوحة (مطابق لـ fOk).
+      // إن وُجد أحدهما فقط، أو كان أي منهما ليس رقماً، أو from ليس أصغر من until: رفض.
+      // إن وُجد الحقلان: الوقت الحالي يجب أن يكون في [from, until).
+      function foremanWindowOk() {
+        return isFore()
+          && get(userDoc()).data.get('active', false) == true
+          && (
+            (!('from' in get(userDoc()).data) && !('until' in get(userDoc()).data))
+            || (
+              ('from' in get(userDoc()).data) && ('until' in get(userDoc()).data)
+              && get(userDoc()).data.from is number
+              && get(userDoc()).data.until is number
+              && get(userDoc()).data.from < get(userDoc()).data.until
+              && request.time.toMillis() >= get(userDoc()).data.from
+              && request.time.toMillis() < get(userDoc()).data.until
+            )
+          );
+      }
+      allow read: if isEng() || isViewer() || foremanWindowOk();
+      // section مطلوب، والوثيقة لا تقبل أي حقل آخر، والقيم: structures أو finish أو null (غير مصنفة)
+      allow create, update: if isEng()
+                    && code.matches('^C[0-9]+$')
+                    && request.resource.data.keys().hasOnly(['section'])
+                    && request.resource.data.keys().hasAll(['section'])
+                    && (request.resource.data.section in ['structures', 'finish'] || request.resource.data.section == null);
+      // لا حذف لوثيقة البناية. الإلغاء يكون بتعيين section: null
+      allow delete: if false;
+    }
     // دعوات الزوار: المهندس يدير، والإيميل صاحب الدعوة يقرأ دعوته فقط
     match /invites/{email} {
       allow read: if isEng() || (signed() && request.auth.token.email_verified == true && request.auth.token.email.lower() == email);
